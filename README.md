@@ -1,19 +1,20 @@
-# 深度清理（DeepClean）v1.2.0
+# 深度清理（DeepClean）v1.2.1
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.2.0.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项与 **GitHub 自动更新** |
+| **App**（`dist/深度清理-v1.2.1.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项与 **GitHub 自动更新** |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
 > 设计红线：**只删「缓存 / 日志 / 临时文件 / 无主残留」**，绝不触碰应用登录信息、Token、聊天记录等关键数据。
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
-- 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（本地已提交，见文末「GitHub 发布状态」）
-- 应用包名 `com.deepclean.app`，v1.2.0（versionCode 3），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`af72c6a7a3b1e0ece35d917db51e2c09721b4a342a118dcbeadaae45443cc2c8`
+- 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.2.1`）
+- 应用包名 `com.deepclean.app`，v1.2.1（versionCode 4），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`4c4dccbf4b3e3d0b38fed67d1449113ac0b85605b6e14a7fa25562ba5078cfd5`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -83,11 +84,12 @@
 
 ### 1.5 GitHub 自动更新
 
-- 启动时静默检查 `https://api.github.com/repos/yuanjundi/deepclean/releases/latest`；首页底部「深度清理 v1.2.0 · 点此检查 GitHub 更新」可手动检查；
+- 启动时静默检查 `https://api.github.com/repos/yuanjundi/deepclean/releases/latest`；首页底部「深度清理 v1.2.1 · 点此检查 GitHub 更新」可手动检查；
 - 比较 `tag_name`（如 `v1.2.1`）与当前 `VERSION_NAME`；有新版本弹窗展示 Release 说明与安装包大小；
 - 下载 Release 中第一个 `.apk` 附件到应用私有目录 `getExternalFilesDir("update")`，经 `FileProvider` 调起系统安装器（首次需在系统设置里允许「安装未知应用」）；
 - 下载失败会给出原因并提供「打开 Release 页面」用浏览器手动下载；
-- 发布新版本：改 `versionName/versionCode` → 构建 Release → 更新 `CHANGELOG.md` → `python tools/publish_github.py --tag v1.2.1`（需要 GitHub token，见第 6 节）。
+- 发布新版本：改 `versionName/versionCode` → 构建 Release → 更新 `CHANGELOG.md` → `python tools/publish_github.py --tag v1.2.2`（token 见第 6 节）；Release 附件统一用 ASCII 名 `DeepClean-<tag>.apk` / `DeepClean-RootModule-v<模块版本>.zip`。
+- 已发布：`v1.2.0`（首个 Release）与 `v1.2.1`（更新弹窗 Markdown 排版优化 + 附件 ASCII 命名）；v1.2.0 客户端实测能自动检测到 v1.2.1。
 
 ---
 
@@ -198,6 +200,10 @@ JS 通过 `ksu.exec(cmd, "{}", callbackName)` 调用 `deepclean.sh`；检测不�
 |---|---|---|
 | ![](docs/shots/46_junk_v11_deep_bottom.png) | ![](docs/shots/48_boost_v11_deep_force.png) | ![](docs/shots/47_onetap_v11_deep_light.png) |
 
+| 发现新版本（GitHub 自动更新弹窗） | 下载更新中 | 系统安装器确认 |
+|---|---|---|
+| ![](docs/shots/50_update_dialog.png) | ![](docs/shots/51_update_downloading.png) | ![](docs/shots/52_update_installer.png) |
+
 （v1.0 的暗色主题、权限页、Shizuku 授权弹窗等截图同样保留在 `docs/shots/`）
 
 ---
@@ -239,8 +245,10 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 | 深度模式系统垃圾页：21 项（深度项显示「深度」徽标；包解析缓存/进程统计/厂商日志 Shizuku 下为「需 Root」） | ✅ 截图 45/46 |
 | 深度模式一键清理（Shizuku）：强力停用 10 个第三方应用，保留白名单，结果卡显示「本次清理 48 KB · 深度模式」 | ✅ 截图 47 |
 | 强力清理后台单项按钮 | ✅「已强力停用 10 个第三方应用，可用内存 +8.8 MB」截图 48 |
-| 自动更新检查（无 Release 时）：点首页底部 → Toast「暂无 Release（仓库 yuanjundi/deepclean）」 | ✅ 网络/错误路径验证 |
-| 自动更新下载安装 | ⚠️ 需仓库创建并发布首个 Release 后做端到端验证（代码路径：API 检查 → 弹窗 → 下载 → FileProvider → 安装器） |
+| **自动更新端到端（GitHub 实测）**：临时构建 1.1.9-debug 旧版 → 启动 6 秒内自动弹出「发现新版本 v1.2.0」（含 Release 说明、4.5 MB、来源） | ✅ 截图 50 |
+| 点「立即更新」→ 遮罩进度 15%…100% → 完整下载 4,679,149 字节 → FileProvider 调起系统安装器「深度清理 要更新此应用吗？」 | ✅ 截图 51/52（模拟器因装有应用宝多一次「打开方式」选择，真机直接进系统安装器） |
+| **真实升级路径**：安装 Release v1.2.0 → 静默检查 / 手动点底部 → 自动弹出「发现新版本 v1.2.1」（GitHub Release v1.2.1 已发布） | ✅ 截图 53 |
+| 无 Release 时的错误路径（404 提示「暂无 Release」） | ✅ 已实测（发布前） |
 
 ### 7.2 Root 模块沙盒验证（`tools/test_module_sandbox.py`，uid 2000，路径重定向 `/sdcard/_mt`，**58 项断言全过**）
 - 7 个脚本 `sh -n` 语法检查通过；WebUI JS `node --check` 通过；zip 结构/权限校验通过（`update-binary`/`*.sh`/`system/bin/deepclean` 0755）。
@@ -252,22 +260,20 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 ### 7.3 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
 - 模块在 Magisk / KernelSU / APatch 管理器中的**实际刷入、重启生效、`action.sh` 按钮、WebUI 渲染**：无 Root 环境，未实机验证（脚本与安装器逻辑按三者规范编写，`update-binary` 走 Magisk 模板，`customize.sh` 同时被三种安装器 source）。
-- GitHub 自动更新端到端（仓库/Release 尚未创建）与 vivo/OriginOS 真机 Shizuku 行为。
+- GitHub 自动更新已完成端到端实测（见 7.1）；vivo/OriginOS 真机上 Shizuku 的 `pm trim-caches` 行为待确认。
 - `service.sh` 的开机清理与每日定时循环未在真实开机流程中跑过（沙盒只验证了 `load_cfg` 与脚本本身）。
 
 ---
 
-## 8. GitHub 发布状态
+## 8. GitHub 发布状态（已上线）
 
-- 本地 git 仓库已初始化并提交：`main` 分支，commit `9b70225`「释放 v1.2.0」，135 个文件；`.gitignore` 已排除签名/keystore/local.properties/dist/构建产物，无任何密钥入库。
-- **尚未推送成功**：`yuanjundi/deepclean` 仓库还不存在，本机也没有可用的 GitHub API token（SSH key `~/.ssh/id_ed25519_github` 属于 `yuanjundi`，但 SSH 不能创建仓库 / 发 Release）。
-- 只需一步即可完成上线（二选一）：
-  1. 在 GitHub 上手动新建空仓库 `yuanjundi/deepclean`（Public）→ 登录用户让助手执行 `python tools/publish_github.py`（需要 API token 才能建 Release 附件）或手动 `git push -u origin main`；或
-  2. 把一个有 `repo` 权限的 token 写入 `deepclean/.github_token`（或设 `GITHUB_TOKEN`），执行：
-     ```bash
-     python tools/publish_github.py --tag v1.2.0
-     ```
-     脚本会自动建仓库 → 推送源码 → 创建 Release v1.2.0 → 上传 `深度清理-v1.2.0.apk` 与 `深度清理-Root模块-v1.1.0.zip`。
+- 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
+- Releases：
+  - `v1.2.1`（latest）：`DeepClean-v1.2.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.2.0`：`DeepClean-v1.2.0.apk`、`DeepClean-RootModule-v1.1.0.zip`
+- 发布方式：`python tools/publish_github.py --tag v1.2.x`（脚本读取 `deepclean/.github_token` 或环境变量 `GITHUB_TOKEN`；该文件已在 `.gitignore` 中，不会入库）。GitHub 附件名只接受 ASCII，脚本会把中文文件名规范成 `DeepClean-<tag>.apk` / `DeepClean-RootModule-v<版本>.zip`。
+- 安全提示：本次使用的 token 曾出现在聊天记录里，建议用完后到 GitHub → Settings → Developer settings → Personal access tokens 撤销或更换；撤销后删除 `deepclean/.github_token` 即可（不影响已安装的 App 与已发布 Release）。
+- 源码仓库不含：`android/keystore/`、`android/keystore.properties`、`android/local.properties`、`dist/`、`.github_token`、构建产物。
 
 ---
 
