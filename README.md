@@ -1,10 +1,10 @@
-# 深度清理（DeepClean）v1.3.1
+# 深度清理（DeepClean）v1.3.2
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.3.1.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷） |
+| **App**（`dist/深度清理-v1.3.2.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷，支持 6.6.118 内核） |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
@@ -12,9 +12,9 @@
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
 - 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
-- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.1`）
-- 应用包名 `com.deepclean.app`，v1.3.1（versionCode 6），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`94232d3a09c1288c4a69cd1bfdf6e335752d4f407063926d2f90d31f1c7f1e82`
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.2`）
+- 应用包名 `com.deepclean.app`，v1.3.2（versionCode 7），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`eb4ff339bf86935c15e81b2d13f66cb2e7754372be961027379b8907f8c22d72`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -101,7 +101,7 @@
   1. 检测已有 `su` / Root 管理器，已可用直接返回；
   2. 读取设备指纹：内核 release（`uname -r`）、机型（`Build.MODEL / DEVICE / PRODUCT / 厂商+型号`）、系统版本（`Build.DISPLAY` 原文 + 其中的数字版本片段）、Android 版本、ABI、SELinux；
   3. 先试本机 ADB root 通道（`127.0.0.1` 的 adb tcp 端口 / 5555；`ro.debuggable=1` 时用 Shizuku 重启 adbd 为 root），成功即进入 **临时 Root 模式（`PrivMode.TEMP`）**，通过内置 `AdbRootShell` 以 uid 0 执行全部清理能力；
-  4. **提权载荷自动匹配（参考「奶蛙提权」规则）**：内核链 `6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5`；`6.1.145 / 6.1.172` 链按「机型 + 系统版本」contains 子串匹配（忽略大小写），其余链按完整内核 release 匹配；同时写了 `kernel` 与 `models/systemVersions` 时都需命中；命中多个按精确度排序**逐个执行，失败自动换下一个**；
+  4. **提权载荷自动匹配（参考「奶蛙提权」规则）**：内核链 `6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5`；`6.1.145 / 6.1.172` 链按「机型 + 系统版本」contains 子串匹配（忽略大小写），其余链按完整内核 release 匹配；`98260` 动态引擎链（如 6.6.118 的 `oppo-reno17pro-66118`）按精确内核 release 匹配并自动把链目录 `engines/`（`libk66118.so` 等）补入载荷目录；同时写了 `kernel` 与 `models/systemVersions` 时都需命中；命中多个按精确度排序**逐个执行，失败自动换下一个**；公开漏洞参考表已收录 **CVE-2026-98260（POSIX CPU timer UAF，6.6.118）**；
   5. 每个载荷经 Shizuku shell 推送到 `/data/local/tmp/deepclean-payloads/<链>/<载荷>-<时间>-<随机>`，统一 `chmod 755`，注入 `NAIWA_*` 环境变量（`CHAIN / PAYLOAD_ID / PAYLOAD_NAME / PAYLOAD_DIR / ENTRY / KERNEL / MODEL / BUILD_MODEL / DEVICE / PRODUCT / SYSTEM_VERSION / ANDROID_VERSION / SDK / SELINUX / ROOT_MANAGER_ID / NAME / PACKAGE`，`payload.json` 的 `env` 可覆盖）后后台执行入口（默认 `run.sh`），`payload.log` 实时回传到「执行日志」；
   6. 退出码 `0` 或完成标记（`fake chain complete` / `KSU_STATE READY`）视为载荷成功：`su` 可用则直接获得 Root；若已拉起 KernelSU / SukiSU Nova 则弹窗提示并一键打开管理器授权；超时 300 秒不强杀进程（避免 parked 进程异常，需重启清理）；
   7. 兜底：仍支持 `/data/adb/deepclean/exploits/<CVE>/payload` 通用漏洞目录（按公开漏洞参考表逐个校验 `su`）。
@@ -225,9 +225,9 @@ JS 通过 `ksu.exec(cmd, "{}", callbackName)` 调用 `deepclean.sh`；检测不�
 |---|---|---|
 | ![](docs/shots/60_home_root_prompt.png) | ![](docs/shots/63_root_mgr_payloads_empty.png) | ![](docs/shots/69_root_mgr_naiwa_20.png) |
 
-| 自动获取临时 Root 执行日志（载荷 A 失败 → 自动换 B） |
-|---|
-| ![](docs/shots/66_root_mgr_payload_log.png) |
+| 自动获取临时 Root 执行日志（载荷 A 失败 → 自动换 B） | 6.6.118 测试包匹配（98260 命中 / 6.6.118 链负例排除） | 98260 引擎 libk66118.so 自动覆盖并执行 |
+|---|---|---|
+| ![](docs/shots/66_root_mgr_payload_log.png) | ![](docs/shots/72_root_mgr_66118_match.png) | ![](docs/shots/73_root_mgr_66118_log.png) |
 
 （v1.0 的暗色主题、权限页、Shizuku 授权弹窗等截图同样保留在 `docs/shots/`）
 
@@ -302,8 +302,17 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 | 内置 Root 管理器「Root 管理器」行：「杂鱼面具 4.1.3（com.sukisu.ultra）」；其余检测项不变 | ✅ 截图 71 |
 | `su` 多路径探测 / Shizuku 身份扫描 su / SukiSU→`sukisu_nova` 载荷管理器映射 | ✅ 代码已合入，需真机 SukiSU Ultra 环境验证 `su` 授权弹窗与清理 |
 
-### 7.5 仍待真机 / 真实环境验证
+### 7.5 v1.3.2 6.6.118 内核支持实测（Debug，模拟器内核 6.1.90-perf+）
+| 项目 | 结果 |
+|---|---|
+| 导入测试包：`98260/demo-66118`（kernels 放宽为 6.1.90 以便在模拟器命中）+ `98260/engines/libk66118.so` / `libk66127.so` + 负例 `6.6.118/demo-66118-chain`（同机型同系统版本但不在 6.6.118 内核上） | ✅ 命中 1 个 98260 载荷；6.6.118 链负例被链约束排除（截图 72） |
+| 执行自动获取临时 Root：暂存 4 个文件 → 推送 `libk66118.so libk66127.so payload.json run.sh` → `run.sh` 读到 `libk66118.so` → 完成标记 → 日志回传 | ✅ 截图 73 |
+| 漏洞参考表：`CVE-2026-98260`（6.6.118–6.6.118）；区间上界未写 patch（如 `6.6`）按 6.6.x 处理；`verCode` 编码防撞码 | ✅ 代码校验；模拟器内核 6.1.90 下命中 3 个（CVE-2023-0386 / CVE-2023-3269 / CVE-2024-1086） |
+| 参考载荷 `98260/oppo-reno17pro-66118/payload.json` 的精确内核 `6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k` 匹配；`NAIWA_ROOT_MANAGER_ID=sukisu_nova`（杂鱼面具）映射 | ✅ 逻辑核对；真机 6.6.118（OPPO Reno17 Pro / ColorOS 17）待实测 |
+
+### 7.6 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
+- 6.6.118 真机（如 OPPO Reno17 Pro，内核 `6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k`）上 `libk66118.so` 的实际提权成功率与 LKO 加载需在真机验证；非该精确 release 的 6.6.118 机型需要对应的动态 profile / 载荷。
 - 真机「杂鱼面具（SukiSU Ultra）」授权弹窗与 `su` 实际路径（`/data/adb/ksu/bin/su`）需在你的手机上验证：更新到 v1.3.1 后点「授权 Root」并在杂鱼面具弹窗里允许本应用。
 - 真实设备上的「内部 Root 获取」：MuMu 模拟器为 user build 且内核 6.1.90，不在参考载荷链内，且没有 KernelSU/可加载 LKO 环境，因此仅验证了编排、匹配、推送、执行、日志、失败自动换下一个的完整链路；真机 vivo / iQOO（如 6.1.145 / 6.6.127 / 6.12 / 6.18）上载荷本身能否成功取决于内核补丁、SELinux 与是否安装 KernelSU / SukiSU Nova。
 - 参考 App 的「解析偏移」：6.12 / 6.6.127 部分内核需要从 boot.img / OTA 解析生成 `profile.txt`、`gates.env`、`syms`；本 App 暂未内置解析器，可先用参考 App 解析后把对应文件放进导入的载荷目录（或等待后续版本接入）。
@@ -317,7 +326,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 
 - 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
 - Releases：
-  - `v1.3.1`（latest）：`DeepClean-v1.3.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.2`（latest）：`DeepClean-v1.3.2.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.1`：`DeepClean-v1.3.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.0`：`DeepClean-v1.3.0.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.2.1`：`DeepClean-v1.2.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.2.0`：`DeepClean-v1.2.0.apk`、`DeepClean-RootModule-v1.1.0.zip`

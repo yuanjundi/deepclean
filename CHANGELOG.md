@@ -1,5 +1,19 @@
 # 更新日志
 
+## v1.3.2（2026-12-30）
+
+### 新增
+- **支持 6.6.118 内核（CVE-2026-98260）**：
+  - 内核链识别新增 `6.6.118`（`chainForKernel`）：`assets/payloads/6.6.118/...` 的载荷只会在 6.6.118 内核上生效（链约束），其它内核会被排除；
+  - 公开漏洞参考表新增 **CVE-2026-98260 · POSIX CPU timer UAF**（6.6.118，如 ColorOS 17 · OPPO Reno17 Pro；动态 profile 载荷 `libk66118.so` 加载 KernelSU / SukiSU LKO）；
+  - **98260 动态引擎链支持**：暂存载荷时自动把链目录下的 `engines/`（如 `libk66118.so`、`libk66127.so`）补入载荷目录（不覆盖载荷自带文件），参考载荷 `98260/oppo-reno17pro-66118/run.sh` 里的 `exec "$DIR/libk66118.so" run` 可直接运行；该载荷按精确内核 release `6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k` 匹配；
+  - 修复漏洞参考表区间上界：未写 patch 的版本（如 `6.6`）现在包含该分支全部 patch（6.6.x，此前 `6.6.118` 会漏掉 CVE-2024-1086）；版本编码改为 `major*1_000_000 + minor*10_000 + patch`，避免 `6.6.118` 与 `6.7.18` 撞码。
+- 相关文案（Root 管理器页说明、内核链未命中提示）补上 6.6.118 与 98260 engines 规则。
+
+### 实测（MuMu Android 15，Debug）
+- 导入测试包（含 `98260/demo-66118` + `98260/engines/libk66118.so` + 负例 `6.6.118/demo-66118-chain`）：命中 1 个 98260 载荷，6.6.118 链 + 同机型的负例被链规则排除（截图 72）。
+- 执行自动获取临时 Root：暂存 4 个文件并推送 `libk66118.so libk66127.so payload.json run.sh`，`run.sh` 读到引擎内容（`engine=libk66118.so present: fake CVE-2026-98260 engine for kernel 6.6.118`）并完成，日志回传正常（截图 73）。
+
 ## v1.3.1（2026-12-30）
 
 ### 修复

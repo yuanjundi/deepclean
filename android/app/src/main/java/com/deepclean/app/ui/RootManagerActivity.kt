@@ -171,7 +171,7 @@ class RootManagerActivity : AppCompatActivity() {
                 append("设备指纹：").append(f.kernel).append(" · ").append(f.model)
                 append("（").append(f.device).append("/").append(f.product).append("）\n")
                 append("系统版本：").append(f.display.ifBlank { "?" }).append(" · Android ").append(f.android).append("\n")
-                append("内核链：").append(chain?.let { "$it 链" } ?: "未命中参考链（6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.x）").append("\n")
+                append("内核链：").append(chain?.let { "$it 链" } ?: "未命中参考链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.x）").append("\n")
                 if (matchedPayloads.isNotEmpty()) {
                     append("提权载荷命中 ").append(matchedPayloads.size).append(" 个（按精确度排序，失败自动换下一个）：\n")
                     matchedPayloads.forEachIndexed { i, p ->

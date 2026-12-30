@@ -51,9 +51,9 @@ data class Fingerprint(
  *      系统显示版本（Build.DISPLAY 原文及数字版本片段）、Android 版本、ABI、SELinux
  *   ③ 先试本机 ADB root 通道（userdebug/eng、开启 adb root 的模拟器/设备；调试构建下会用 Shizuku 重启 adbd 为 root）
  *   ④ **载荷链匹配**（与参考实现一致）：
- *        - 链由内核前缀决定：6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5
+ *        - 链由内核前缀决定：6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5
  *        - 6.1.145 / 6.1.172 等链按「机型 + 系统版本」contains 子串匹配（models 任一命中 + systemVersions 任一命中）
- *        - 5 / 6.6.127 / 6.12 等链按完整内核 release 匹配（kernels 任一相等）
+ *        - 5 / 6.6.118 / 6.6.127 / 6.12 等链按完整内核 release 匹配（kernels 任一相等）；98260 链按内核选 engines 引擎（6.6.118 → libk66118.so）
  *        - 若同时写了 kernel 与 models/systemVersions，则都需命中
  *      命中多个时按「精确度」排序，逐个执行，失败自动换下一个
  *   ⑤ 每个载荷：通过 Shizuku shell 把载荷目录 + 公共组件复制到 /data/local/tmp/deepclean-payloads/<链>/<载荷>-<时间>-<随机>，
@@ -103,8 +103,8 @@ object RootTools {
     /** payload 约定目录（用户自备 exploit 可执行文件或脚本） */
     const val EXPLOIT_DIR = "/data/adb/deepclean/exploits"
 
-    /** 与参考实现一致的链（内核前缀） */
-    val CHAINS = listOf("6.1.145", "6.1.172", "6.6.127", "6.12", "6.18", "5.10", "5.15", "5")
+    /** 与参考实现一致的链（内核前缀），并支持 6.6.118（如 ColorOS 17 的 6.6.118 内核） */
+    val CHAINS = listOf("6.1.145", "6.1.172", "6.6.118", "6.6.127", "6.12", "6.18", "5.10", "5.15", "5")
 
     /** 载荷暂存根目录（设备侧） */
     const val REMOTE_ROOT = "/data/local/tmp/deepclean-payloads"
@@ -116,6 +116,7 @@ object RootTools {
 
     /** 已知公开 Android 内核提权漏洞参考表（影响范围是通用内核版本区间，未考虑厂商补丁/配置差异，仅供参考） */
     val CATALOG: List<ExploitEntry> = listOf(
+        ExploitEntry("CVE-2026-98260", "POSIX CPU timer UAF", "POSIX CPU timer 释放后重用：6.6.118（如 ColorOS 17 · OPPO Reno17 Pro）/ 6.12.69 等内核的 LKO 提权链，动态 profile 载荷（libk66118.so / libk61269.so）加载 KernelSU / SukiSU", "6.6.118", "6.6.118"),
         ExploitEntry("CVE-2024-1086", "nf_tables UAF", "netfilter nf_tables 释放后重用（需开启非特权 user namespace）", "5.14", "6.6"),
         ExploitEntry("CVE-2023-3269", "StackRot", "mmap 栈扩展导致的 maple tree UAF", "6.1", "6.4"),
         ExploitEntry("CVE-2023-0386", "OverlayFS 提权", "overlayfs copy_up 未校验 setuid，可写入/执行提权文件", "5.11", "6.1"),
@@ -204,12 +205,16 @@ object RootTools {
         return KernelInfo(rel, major, minor, patch, model, sdk, abi)
     }
 
-    private fun verCode(v: String): Int {
+    /**
+     * 版本号编码：major * 1_000_000 + minor * 10_000 + patch（patch 可到 9999，避免 6.6.118 与 6.7.18 撞码）。
+     * @param upper 作为区间上界时，未写 patch 的版本（如 "6.6"）视为包含该分支所有 patch（6.6.x）
+     */
+    private fun verCode(v: String, upper: Boolean = false): Int {
         val p = v.split(".")
         val a = p.getOrNull(0)?.toIntOrNull() ?: 0
         val b = p.getOrNull(1)?.toIntOrNull() ?: 0
-        val c = p.getOrNull(2)?.toIntOrNull() ?: 0
-        return a * 10000 + b * 100 + c
+        val c = p.getOrNull(2)?.toIntOrNull() ?: (if (upper) 9999 else 0)
+        return a * 1_000_000 + b * 10_000 + c
     }
 
     /** 按内核主版本自动匹配候选漏洞（参考表区间，按「更贴近当前内核」排序） */
@@ -218,11 +223,14 @@ object RootTools {
         val cur = verCode("${k.major}.${k.minor}.${k.patch}")
         val hit = ArrayList<Pair<ExploitEntry, Int>>()
         for (e in CATALOG) {
-            val lo = verCode(e.minKernel)
-            val hi = verCode(e.maxKernel)
+            val lo = verCode(e.minKernel, upper = false)
+            val hi = verCode(e.maxKernel, upper = true)
             if (cur in lo..hi) {
                 // 离区间上界越近（越新的内核）排越前面
-                val distance = ((hi / 10000 - cur / 10000) * 100 + (hi / 100 % 100 - cur / 100 % 100))
+                val hp = e.maxKernel.split(".").map { it.toIntOrNull() ?: 0 }
+                val hiMajor = hp.getOrElse(0) { 0 }
+                val hiMinor = hp.getOrElse(1) { 0 }
+                val distance = (hiMajor - k.major) * 100 + (hiMinor - k.minor)
                 hit.add(e to distance)
             }
         }
@@ -261,12 +269,13 @@ object RootTools {
         )
     }
 
-    /** 内核前缀 → 载荷链目录名（与参考实现 README 的链规则一致） */
+    /** 内核前缀 → 载荷链目录名（与参考实现 README 的链规则一致，额外支持 6.6.118） */
     fun chainForKernel(release: String): String? {
         val r = release.trim()
         return when {
             r.startsWith("6.1.145") -> "6.1.145"
             r.startsWith("6.1.172") -> "6.1.172"
+            r.startsWith("6.6.118") -> "6.6.118"
             r.startsWith("6.6.127") -> "6.6.127"
             r.startsWith("6.12.") -> "6.12"
             r.startsWith("6.18") -> "6.18"
@@ -337,7 +346,7 @@ object RootTools {
 
     /** 单个载荷是否匹配当前设备指纹（空字段视为无约束；至少有一个约束；同时存在则全部需满足） */
     fun payloadMatches(d: PayloadDesc, f: Fingerprint): Boolean {
-        // 载荷所在目录若是内核链（6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.x），先要求设备内核落在该链内
+        // 载荷所在目录若是内核链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.x），先要求设备内核落在该链内
         if (d.chain in CHAINS) {
             val kc = chainForKernel(f.kernel)
             val inChain = kc == d.chain ||
@@ -476,7 +485,7 @@ object RootTools {
         val chain = chainForKernel(f.kernel)
         emit("② 设备指纹：${f.kernel.ifBlank { "未知内核" }} · ${f.model}（${f.device}/${f.product}）· ${f.manufacturer}")
         emit("   系统版本：${f.display.ifBlank { "?" }} · Android ${f.android}（SDK ${f.sdk}）· ${f.abi} · SELinux ${f.selinux.ifBlank { "?" }}")
-        emit("   内核链：" + (chain?.let { "识别为 $it 链" } ?: "未命中参考实现的链（6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5）"))
+        emit("   内核链：" + (chain?.let { "识别为 $it 链" } ?: "未命中参考实现的链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5）"))
         if (shizuku == null) {
             emit("   ⚠ 尚未授权 Shizuku（shell 权限）：载荷推送、执行与 ADB 通道需要 Shizuku 才能全自动执行")
         }

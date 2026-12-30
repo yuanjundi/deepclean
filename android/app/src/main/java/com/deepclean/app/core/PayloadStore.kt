@@ -245,7 +245,15 @@ object PayloadStore {
         if (stageDir.exists()) stageDir.deleteRecursively()
         stageDir.mkdirs()
         var n = copyDir(desc.dir, stageDir, overwrite = true)
+        // 链目录下的 engines（如 payloads/98260/engines/libk66118.so）：参考实现按内核动态选引擎，
+        // 6.6.118 载荷的 run.sh 会直接 exec "$DIR/libk66118.so" run；只补缺，不覆盖载荷自带文件
+        val chainDir = File(rootDir(ctx), desc.chain)
+        if (chainDir.isDirectory && chainDir.canonicalPath != desc.dir.canonicalPath) {
+            val engines = File(chainDir, "engines")
+            if (engines.isDirectory) n += copyDir(engines, stageDir, overwrite = false)
+        }
         // 6.12 / 6.6.127 等链会用到 cve99490 目录下的 harness / ko_patch / ko_extract；只补缺，不覆盖载荷自带文件
+        // （6.6.118 走 98260 链，使用的是上面的 engines 覆盖，见 libk66118.so）
         for (comp in listOf("cve99490", "cve99491", "ic_timer")) {
             val cd = companionDir(ctx, comp) ?: continue
             n += copyDir(cd, stageDir, overwrite = false)

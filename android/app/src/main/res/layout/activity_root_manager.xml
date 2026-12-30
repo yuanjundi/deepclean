@@ -393,7 +393,7 @@
                             android:background="@drawable/bg_note"
                             android:lineSpacingExtra="2dp"
                             android:padding="10dp"
-                            android:text="参考实现（如提权 APK）的载荷规则：按内核 release（6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.x）分链，6.1.145 / 6.1.172 再按「机型 + 系统版本」子串匹配，其余按完整内核版本匹配。App 本身不内置任何漏洞利用代码：点上方「导入提权载荷」选择自备的提权 APK 或载荷 zip，仅提取 assets/payloads 与 cve99490 / cve99491 / ic_timer 公共组件到应用私有目录；「自动获取临时 Root」会用 Shizuku shell 把命中的载荷推送到 /data/local/tmp/deepclean-payloads 并逐个执行、校验 su，失败自动换下一个。"
+                            android:text="参考实现（如提权 APK）的载荷规则：按内核 release（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.x）分链，6.1.145 / 6.1.172 再按「机型 + 系统版本」子串匹配，其余按完整内核版本匹配；98260 链按内核动态选择 engines 引擎（如 6.6.118 用 libk66118.so）。App 本身不内置任何漏洞利用代码：点上方「导入提权载荷」选择自备的提权 APK 或载荷 zip，仅提取 assets/payloads 与 cve99490 / cve99491 / ic_timer 公共组件到应用私有目录；「自动获取临时 Root」会用 Shizuku shell 把命中的载荷推送到 /data/local/tmp/deepclean-payloads 并逐个执行、校验 su，失败自动换下一个。"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
