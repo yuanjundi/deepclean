@@ -1,10 +1,10 @@
-# 深度清理（DeepClean）v1.3.0
+# 深度清理（DeepClean）v1.3.1
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.3.0.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷） |
+| **App**（`dist/深度清理-v1.3.1.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷） |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
@@ -12,9 +12,9 @@
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
 - 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
-- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.0`）
-- 应用包名 `com.deepclean.app`，v1.3.0（versionCode 5），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`3e43532f64eca5406439e12243d0c0161ffc114e4c2b3d016798be2a9a4ca2df`
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.1`）
+- 应用包名 `com.deepclean.app`，v1.3.1（versionCode 6），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`94232d3a09c1288c4a69cd1bfdf6e335752d4f407063926d2f90d31f1c7f1e82`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -95,8 +95,8 @@
 
 入口：「权限模式」页 →「内置 Root 管理器」卡片；首页启动/返回时若未检测到 Root 管理器与可用 Root，也会弹窗提示「启用内部 Root 获取 / 授权 Root / 暂不」（已选「普通模式 / Shizuku 模式」偏好时不再打扰）。
 
-- **自动检测**：Root 权限（`su` / `uid=0` / SELinux）、Root 管理器（Magisk、Magisk Alpha/Delta、KernelSU、KernelSU Next、APatch、SuperSU、KingRoot 等）、内核与设备指纹、Shizuku 状态、ADB 根通道、深度清理模块安装状态。
-- **授权 Root**：发起 `su -c id` 触发管理器弹窗；成功后 `PrivMode.ROOT`。
+- **自动检测**：Root 权限（`su` / `uid=0` / SELinux）、Root 管理器（Magisk、Magisk Alpha/Delta、KernelSU、KernelSU Next、**SukiSU Ultra / 杂鱼面具 `com.sukisu.ultra`**、SukiSU、APatch、SuperSU、KingRoot 等；并对全部已安装应用按包名 / 应用名特征兜底扫描，未知分支也能显示「应用名 版本（包名）」）、内核与设备指纹、Shizuku 状态、ADB 根通道、深度清理模块安装状态。
+- **授权 Root**：发起 `su -c id` 触发管理器弹窗（等待 20 秒）；`RootShell` 会依次尝试 `su`、`/data/adb/ksu/bin/su`、`/system/bin/su`、`/system/xbin/su`、`/debug_ramdisk/su`、`/data/adb/ap/bin/su`、`/data/adb/magisk/su` 等路径并缓存可用者；成功后 `PrivMode.ROOT`。
 - **自动获取临时 Root（全自动，需先授权 Shizuku 作为 shell 通道）**：
   1. 检测已有 `su` / Root 管理器，已可用直接返回；
   2. 读取设备指纹：内核 release（`uname -r`）、机型（`Build.MODEL / DEVICE / PRODUCT / 厂商+型号`）、系统版本（`Build.DISPLAY` 原文 + 其中的数字版本片段）、Android 版本、ABI、SELinux；
@@ -294,8 +294,17 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 | 导入参考 APK「奶蛙提权 3.0.8」：仅提取 `assets/payloads` + `cve99490` + `cve99491` + `ic_timer` → 20 个载荷描述 / 133 个文件 / 28.5 MB；链统计 `6.1.145×15、6.12×1、6.18×1、6.6.127×1、98260×2`；当前模拟器内核 6.1.90 无匹配项时如实提示 | ✅ 截图 67/69 |
 | 「清空」已导入载荷 → 目录删除、状态恢复「尚未导入」 | ✅ |
 
-### 7.4 仍待真机 / 真实环境验证
+### 7.4 v1.3.1 「杂鱼面具」识别实测（Debug）
+| 项目 | 结果 |
+|---|---|
+| 在模拟器安装包名 `com.sukisu.ultra`、应用名「杂鱼面具」、版本 4.1.3 的测试桩（v1.3.0 及之前确实不在包名表里，因此显示未检测到） | ✅ 截图 70/71 |
+| 首页引导弹窗：「检测到 Root 管理器：杂鱼面具，但尚未获得 Root 授权。」 | ✅ 截图 70 |
+| 内置 Root 管理器「Root 管理器」行：「杂鱼面具 4.1.3（com.sukisu.ultra）」；其余检测项不变 | ✅ 截图 71 |
+| `su` 多路径探测 / Shizuku 身份扫描 su / SukiSU→`sukisu_nova` 载荷管理器映射 | ✅ 代码已合入，需真机 SukiSU Ultra 环境验证 `su` 授权弹窗与清理 |
+
+### 7.5 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
+- 真机「杂鱼面具（SukiSU Ultra）」授权弹窗与 `su` 实际路径（`/data/adb/ksu/bin/su`）需在你的手机上验证：更新到 v1.3.1 后点「授权 Root」并在杂鱼面具弹窗里允许本应用。
 - 真实设备上的「内部 Root 获取」：MuMu 模拟器为 user build 且内核 6.1.90，不在参考载荷链内，且没有 KernelSU/可加载 LKO 环境，因此仅验证了编排、匹配、推送、执行、日志、失败自动换下一个的完整链路；真机 vivo / iQOO（如 6.1.145 / 6.6.127 / 6.12 / 6.18）上载荷本身能否成功取决于内核补丁、SELinux 与是否安装 KernelSU / SukiSU Nova。
 - 参考 App 的「解析偏移」：6.12 / 6.6.127 部分内核需要从 boot.img / OTA 解析生成 `profile.txt`、`gates.env`、`syms`；本 App 暂未内置解析器，可先用参考 App 解析后把对应文件放进导入的载荷目录（或等待后续版本接入）。
 - 模块在 Magisk / KernelSU / APatch 管理器中的**实际刷入、重启生效、`action.sh` 按钮、WebUI 渲染**：无 Root 环境，未实机验证（脚本与安装器逻辑按三者规范编写，`update-binary` 走 Magisk 模板，`customize.sh` 同时被三种安装器 source）。
@@ -308,7 +317,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 
 - 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
 - Releases：
-  - `v1.3.0`（latest）：`DeepClean-v1.3.0.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.1`（latest）：`DeepClean-v1.3.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.0`：`DeepClean-v1.3.0.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.2.1`：`DeepClean-v1.2.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.2.0`：`DeepClean-v1.2.0.apk`、`DeepClean-RootModule-v1.1.0.zip`
 - 发布方式：`python tools/publish_github.py --tag v1.2.x`（脚本读取 `deepclean/.github_token` 或环境变量 `GITHUB_TOKEN`；该文件已在 `.gitignore` 中，不会入库）。GitHub 附件名只接受 ASCII，脚本会把中文文件名规范成 `DeepClean-<tag>.apk` / `DeepClean-RootModule-v<版本>.zip`。

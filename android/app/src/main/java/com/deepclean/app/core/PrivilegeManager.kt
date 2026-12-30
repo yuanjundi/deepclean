@@ -135,20 +135,25 @@ class PrivilegeManager private constructor(private val app: Context) {
     /** 后台线程同步刷新，返回最新模式 */
     fun refreshSync(): PrivMode {
         val now = System.currentTimeMillis()
+        // Root 管理器 / Shizuku 先检测（轻量），root 探测时可据此给出更准确的方案名称
+        try { rootManagers = RootTools.detectManagers(app) } catch (_: Throwable) { rootManagers = emptyList() }
+        val sh = detectShizuku()
+        shizukuState = sh
         // root 探测每次都要真正跑一下 su（首次可能弹授权框），缓存 45 秒
         val rootOk = if (now - rootCheckedAt < 45_000L) rootAvailable else detectRoot()
         rootAvailable = rootOk
-        // Root 管理器 / su 二进制检测（轻量）
-        try { rootManagers = RootTools.detectManagers(app) } catch (_: Throwable) { rootManagers = emptyList() }
-        try { suBinaries = RootTools.findSuBinaries() } catch (_: Throwable) { suBinaries = emptyList() }
+        // su 二进制检测：有 Shizuku 授权时用 shell 身份扫描，能看到 /data/adb/ksu/bin/su 等路径
+        try {
+            suBinaries = RootTools.findSuBinaries(if (sh == ShizukuState.AUTHORIZED) ShizukuShell else null)
+        } catch (_: Throwable) {
+            suBinaries = emptyList()
+        }
         // 内置临时 Root：只有之前启用过才探测本机 ADB 通道
         tempPort = prefs.getInt(KEY_TEMP_PORT, 0)
         val temp = if (tempPort > 0 && !rootOk) {
             if (now - tempCheckedAt < 20_000L && tempOk) true else detectTempRoot(tempPort)
         } else false
         tempOk = temp
-        val sh = detectShizuku()
-        shizukuState = sh
         val pref = prefMode
         lastMode = pref
         val mode = when (pref) {
@@ -207,7 +212,8 @@ class PrivilegeManager private constructor(private val app: Context) {
         rootAvailable = id.ok
         rootIdLine = id.idLine
         rootSelinux = id.selinux
-        rootManagerHint = id.managerHint
+        val mgrKind = rootManagers.firstOrNull()?.kind ?: ""
+        rootManagerHint = mgrKind.ifBlank { id.managerHint }
         return id.ok
     }
 

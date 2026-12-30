@@ -24,11 +24,49 @@ object LocalShell : ShellExecutor {
         runProcess(arrayOf("sh", "-c", cmd), timeoutMs)
 }
 
-/** Root 模式：su -c，以 uid 0 执行 */
+/** 常见 su 候选路径（Magisk / KernelSU / SukiSU / APatch / 系统自带），按顺序探测并缓存可用者 */
+val SU_CANDIDATES = listOf(
+    "su",
+    "/data/adb/ksu/bin/su",
+    "/system/bin/su",
+    "/system/xbin/su",
+    "/debug_ramdisk/su",
+    "/data/adb/ap/bin/su",
+    "/data/adb/magisk/su",
+    "/sbin/su",
+    "/su/bin/su"
+)
+
+private fun isSuMissing(r: ShellResult): Boolean {
+    if (r.exitCode != -1) return false
+    val e = r.stderr
+    return e.contains("No such file", true) || e.contains("Cannot run", true) ||
+            e.contains("error=2", true) || e.contains("ENOENT", true) ||
+            e.contains("not found", true)
+}
+
+/** Root 模式：su -c，以 uid 0 执行（自动在多个 su 路径中寻找可用的一个，兼容 Magisk / KernelSU / SukiSU Ultra 等） */
 object RootShell : ShellExecutor {
     override val tag = "root"
-    override fun exec(cmd: String, timeoutMs: Long): ShellResult =
-        runProcess(arrayOf("su", "-c", cmd), timeoutMs)
+
+    @Volatile
+    private var resolved: String? = null
+
+    override fun exec(cmd: String, timeoutMs: Long): ShellResult {
+        val hit = resolved
+        if (hit != null) {
+            val r = runProcess(arrayOf(hit, "-c", cmd), timeoutMs)
+            if (!isSuMissing(r)) return r
+            resolved = null
+        }
+        for (p in SU_CANDIDATES) {
+            val r = runProcess(arrayOf(p, "-c", cmd), timeoutMs)
+            if (isSuMissing(r)) continue
+            if (r.ok || r.stdout.isNotBlank()) resolved = p
+            return r
+        }
+        return ShellResult(-1, "", "未找到可用的 su")
+    }
 }
 
 /**

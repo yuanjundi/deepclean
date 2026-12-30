@@ -140,7 +140,7 @@ class RootManagerActivity : AppCompatActivity() {
             pm.suBinaries.isNotEmpty() -> "发现 su（${pm.suBinaries.first()}），但不可用或未授权"
             else -> "未检测到可用的 su"
         }
-        b.tvManagerStatus.text = if (pm.rootManagers.isEmpty()) "未检测到 Magisk / KernelSU / APatch / SuperSU"
+        b.tvManagerStatus.text = if (pm.rootManagers.isEmpty()) "未检测到 Magisk / KernelSU / SukiSU（杂鱼面具）/ APatch / SuperSU"
         else pm.rootManagers.joinToString("\n") { it.label + (if (it.version.isNotBlank()) " " + it.version else "") + "（${it.pkg}）" }
 
         val f = RootTools.readFingerprint(null)

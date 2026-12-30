@@ -243,7 +243,7 @@ class MainActivity : AppCompatActivity() {
         rootPrompted = true
         val mgrText = if (pm.rootManagers.isNotEmpty())
             "检测到 Root 管理器：${pm.rootManagers.joinToString("、") { it.label }}，但尚未获得 Root 授权。"
-        else "未检测到 Magisk / KernelSU / APatch 等 Root 管理器，也没有可用的 su。"
+        else "未检测到 Magisk / KernelSU / SukiSU（杂鱼面具）/ APatch 等 Root 管理器，也没有可用的 su。"
         MaterialAlertDialogBuilder(this)
             .setTitle("未检测到 Root 权限")
             .setMessage("$mgrText\n\n· 启用内部 Root 获取：由内置 Root 管理器全自动获取临时 Root（需先授权 Shizuku 提供 shell 权限；按当前内核自动匹配已知漏洞并逐个尝试，失败自动换下一个）\n· 授权 Root：已安装 Root 管理器时发起 su 授权弹窗\n· 暂不：继续用当前模式（Shizuku / 普通模式）")

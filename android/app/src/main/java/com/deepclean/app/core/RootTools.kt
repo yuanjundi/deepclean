@@ -74,6 +74,8 @@ object RootTools {
         "com.topjohnwu.magisk.debug" to "Magisk (debug)",
         "me.weishu.kernelsu" to "KernelSU",
         "com.rifsxd.ksunext" to "KernelSU Next",
+        "com.sukisu.ultra" to "SukiSU Ultra",
+        "com.sukisu.legacy" to "SukiSU",
         "me.bmax.apatch" to "APatch",
         "eu.chainfire.supersu" to "SuperSU",
         "com.noshufou.android.su" to "Superuser",
@@ -82,9 +84,20 @@ object RootTools {
         "com.kingo.root" to "KingoRoot"
     )
 
+    /** 未知包名时的兜底特征：按包名或应用名识别 Root 管理器（如 杂鱼面具 / SukiSU Ultra 各分支 / MKSU 等） */
+    private val MANAGER_PKG_REGEX = Regex(
+        "magisk|kernelsu|ksu(ext|next|ultra)?($|\\.)|sukisu|apatch|supersu|superuser|kernelpatch|mksu|rootmanager|root_manager",
+        RegexOption.IGNORE_CASE
+    )
+    private val MANAGER_LABEL_REGEX = Regex(
+        "magisk|kernelsu|sukisu|apatch|supersu|superuser|kernelpatch|面具|杂鱼|超级用户|root\\s*管理",
+        RegexOption.IGNORE_CASE
+    )
+
     private val SU_PATHS = listOf(
         "/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su",
-        "/data/adb/ksu/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su"
+        "/data/adb/ksu/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su",
+        "/debug_ramdisk/su"
     )
 
     /** payload 约定目录（用户自备 exploit 可执行文件或脚本） */
@@ -118,6 +131,7 @@ object RootTools {
 
     fun detectManagers(ctx: Context): List<RootManagerApp> {
         val out = ArrayList<RootManagerApp>()
+        val seen = HashSet<String>()
         val pm = ctx.packageManager
         for ((pkg, kind) in MANAGER_PKGS) {
             try {
@@ -128,8 +142,25 @@ object RootTools {
                     kind
                 }
                 out.add(RootManagerApp(pkg, kind, label, pi.versionName ?: ""))
+                seen.add(pkg)
             } catch (_: Throwable) {
             }
+        }
+        // 兜底：扫描全部已安装应用（QUERY_ALL_PACKAGES），按包名 / 应用名特征识别未知分支的 Root 管理器
+        try {
+            for (pi in pm.getInstalledPackages(0)) {
+                val pkg = pi.packageName
+                if (pkg == ctx.packageName || pkg in seen) continue
+                val app = pi.applicationInfo ?: continue
+                val label = try { pm.getApplicationLabel(app).toString() } catch (_: Throwable) { "" }
+                val hitPkg = MANAGER_PKG_REGEX.containsMatchIn(pkg)
+                val hitLabel = label.isNotBlank() && MANAGER_LABEL_REGEX.containsMatchIn(label)
+                if (hitPkg || hitLabel) {
+                    out.add(RootManagerApp(pkg, label.ifBlank { pkg }, label.ifBlank { pkg }, pi.versionName ?: ""))
+                    seen.add(pkg)
+                }
+            }
+        } catch (_: Throwable) {
         }
         return out
     }
@@ -140,11 +171,19 @@ object RootTools {
         ""
     }
 
-    /** 扫描 su 二进制（不执行，只做 which 与路径存在性检查） */
-    fun findSuBinaries(): List<String> {
+    /**
+     * 扫描 su 二进制（不执行，只做 which 与路径存在性检查）。
+     * 传入已授权的 Shizuku shell 时可访问 /data/adb/ksu/bin/su 等应用 uid 看不到的路径。
+     */
+    fun findSuBinaries(shizuku: ShellExecutor? = null): List<String> {
         val cmd = "which su 2>/dev/null; for p in ${SU_PATHS.joinToString(" ")}; do [ -e \"\$p\" ] && echo \"\$p\"; done"
         val r = try {
-            LocalShell.exec(cmd, 4000)
+            if (shizuku != null) {
+                val sr = shizuku.exec(cmd, 5000)
+                if (sr.exitCode != -1 || sr.stdout.isNotBlank()) sr else LocalShell.exec(cmd, 4000)
+            } else {
+                LocalShell.exec(cmd, 4000)
+            }
         } catch (_: Throwable) {
             return emptyList()
         }
@@ -344,18 +383,19 @@ object RootTools {
         val managerHint: String = ""
     )
 
-    /** 通过 su 探测 root 身份（首次会触发 Root 管理器的授权弹窗） */
+    /** 通过 su 探测 root 身份（首次会触发 Root 管理器的授权弹窗；给出足够时间让用户点「允许」） */
     fun probeRoot(): RootIdentity {
-        val r = RootShell.exec("id; echo __SE=\$(getenforce 2>/dev/null); echo __SU=\$(which su 2>/dev/null)", 9000)
+        val r = RootShell.exec("id; echo __SE=\$(getenforce 2>/dev/null); echo __SU=\$(which su 2>/dev/null)", 20_000)
         val id = r.stdout.lineSequence().firstOrNull { it.contains("uid=") }?.trim() ?: ""
         if (!r.ok || !id.contains("uid=0")) return RootIdentity(false)
         val se = r.stdout.lineSequence().firstOrNull { it.startsWith("__SE=") }?.removePrefix("__SE=")?.trim() ?: ""
         val su = r.stdout.lineSequence().firstOrNull { it.startsWith("__SU=") }?.removePrefix("__SU=")?.trim() ?: ""
         val m = RootShell.exec(
-            "(magisk -v 2>/dev/null || true); (ksud -V 2>/dev/null || true); (apd -V 2>/dev/null || true)",
-            5000
+            "(magisk -v 2>/dev/null || true); (ksud -V 2>/dev/null || true); (ksud --version 2>/dev/null || true); (apd -V 2>/dev/null || true); (su -v 2>/dev/null || true)",
+            8000
         ).stdout
         val hint = when {
+            m.contains("SukiSU", true) || m.contains("sukisu", true) || m.contains("杂鱼", true) -> "SukiSU Ultra（杂鱼面具）"
             m.contains("KernelSU", true) || m.contains("ksud", true) -> "KernelSU"
             m.contains("APatch", true) -> "APatch"
             m.contains("magisk", true) -> "Magisk"
@@ -376,9 +416,16 @@ object RootTools {
     /** KernelSU 系管理器的包名与 id（参考实现约定：id 为 kernelsu / sukisu_nova） */
     private fun ksuManager(ctx: Context): Pair<String, String> {
         val ms = try { detectManagers(ctx) } catch (_: Throwable) { emptyList() }
-        val m = ms.firstOrNull { it.pkg == "me.weishu.kernelsu" || it.pkg == "com.rifsxd.ksunext" || it.kind.contains("KernelSU") }
+        val m = ms.firstOrNull {
+            it.pkg == "me.weishu.kernelsu" || it.pkg == "com.rifsxd.ksunext" ||
+                    it.pkg.startsWith("com.sukisu") ||
+                    it.kind.contains("KernelSU") || it.kind.contains("SukiSU") ||
+                    it.label.contains("KernelSU") || it.label.contains("SukiSU") || it.label.contains("杂鱼")
+        }
         if (m != null) {
-            val id = if (m.kind.contains("Suki", true)) "sukisu_nova" else "kernelsu"
+            val suki = m.kind.contains("Suki", true) || m.pkg.contains("sukisu", true) ||
+                    m.label.contains("SukiSU", true) || m.label.contains("杂鱼")
+            val id = if (suki) "sukisu_nova" else "kernelsu"
             return m.pkg to id
         }
         return "me.weishu.kernelsu" to "kernelsu"

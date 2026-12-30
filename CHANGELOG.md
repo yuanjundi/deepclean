@@ -1,5 +1,19 @@
 # 更新日志
 
+## v1.3.1（2026-12-30）
+
+### 修复
+- **检测不到「杂鱼面具」/ SukiSU Ultra**：它基于 KernelSU，包名 `com.sukisu.ultra`，之前的管理器包名表里没有它。
+  - Root 管理器包名表新增 `com.sukisu.ultra`（SukiSU Ultra）、`com.sukisu.legacy`（SukiSU）；
+  - 新增兜底扫描：遍历全部已安装应用（`QUERY_ALL_PACKAGES`），按包名 / 应用名特征（`magisk / kernelsu / suki su / apatch / supersu / mksu / kernelpatch / 面具 / 杂鱼 / 超级用户 …`）识别未知分支的 Root 管理器，显示应用自己的名字、版本与包名（如「杂鱼面具 4.1.3（com.sukisu.ultra）」）；
+  - 引导弹窗/状态文案同步补上 SukiSU（杂鱼面具）。
+- **su 探测更稳**：`RootShell` 与 `findSuBinaries` 不再只依赖 PATH 里的 `su`，依次尝试 `su`、`/data/adb/ksu/bin/su`、`/system/bin/su`、`/system/xbin/su`、`/debug_ramdisk/su`、`/data/adb/ap/bin/su`、`/data/adb/magisk/su` 等并缓存可用路径（兼容 KernelSU / SukiSU / Magisk / APatch 与隐藏/改名 su）；第一次 `su -c id` 等待授权弹窗的时间从 9 秒提高到 20 秒。
+- 有 Shizuku 授权时用 shell 身份扫描 su 二进制（可访问 `/data/adb/ksu/bin/su` 等应用 uid 看不到的路径）。
+- Root 方案名与载荷授权小修：`probeRoot` 识别 SukiSU/杂鱼，方案显示「Root（SukiSU Ultra / 杂鱼面具）」；KernelSU 系管理器映射到参考载荷 id（SukiSU → `sukisu_nova`，KernelSU → `kernelsu`），`NAIWA_ROOT_MANAGER_PACKAGE` 使用实际检测到的包名（如 `com.sukisu.ultra`）。
+
+### 实测
+- 在模拟器安装包名 `com.sukisu.ultra`、应用名「杂鱼面具」、版本 4.1.3 的测试桩：首页弹窗显示「检测到 Root 管理器：杂鱼面具，但尚未获得 Root 授权」；内置 Root 管理器页「Root 管理器」一行显示「杂鱼面具 4.1.3（com.sukisu.ultra）」（截图 70/71）。
+
 ## v1.3.0（2026-12-30）
 
 ### 新增
