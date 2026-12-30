@@ -1,0 +1,23 @@
+# 构建产物与本地缓存
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/build_*.log
+
+# 签名与凭据（绝不入库）
+android/keystore/
+android/keystore.properties
+.github_token
+*.jks
+*.keystore
+
+# 发布产物（走 GitHub Releases 附件）
+dist/
+
+# 临时文件
+*.log
+docs/_*
+docs/shots/_*
+__pycache__/
+*.pyc

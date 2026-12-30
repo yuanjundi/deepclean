@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# deepclean 命令入口（模块 system/bin 挂载后可从任意 root 终端直接调用）
+exec sh /data/adb/modules/deepclean/scripts/deepclean.sh "$@"

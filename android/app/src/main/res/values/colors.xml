@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 页面与卡片 -->
+    <color name="bg">#F2F6F8</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_alt">#EDF3F5</color>
+    <color name="card_stroke">#E4EDF0</color>
+    <color name="divider">#E3ECEF</color>
+    <color name="ripple">#1412B886</color>
+
+    <!-- 文字 -->
+    <color name="text_primary">#10262A</color>
+    <color name="text_secondary">#61777C</color>
+    <color name="text_tertiary">#95A8AC</color>
+    <color name="text_on_brand">#FFFFFF</color>
+
+    <!-- 品牌色 -->
+    <color name="brand">#10B592</color>
+    <color name="brand_dark">#0A8F80</color>
+    <color name="brand_2">#0EA5C2</color>
+    <color name="brand_soft">#E1F6EF</color>
+    <color name="hero_start">#17C99B</color>
+    <color name="hero_mid">#10B7A9</color>
+    <color name="hero_end">#0B9BC6</color>
+
+    <!-- 语义色 -->
+    <color name="success">#10B592</color>
+    <color name="warning">#F08C00</color>
+    <color name="warning_soft">#FFF1DB</color>
+    <color name="danger">#E5484D</color>
+    <color name="danger_soft">#FDE7E8</color>
+
+    <!-- 图标底色与前景 -->
+    <color name="icon_bg_mint">#DFF6EE</color>
+    <color name="icon_bg_blue">#E0F0FB</color>
+    <color name="icon_bg_amber">#FFF0D9</color>
+    <color name="icon_bg_violet">#EBE8FD</color>
+    <color name="icon_tint_mint">#0B9E7F</color>
+    <color name="icon_tint_blue">#1B7FD0</color>
+    <color name="icon_tint_amber">#DD7F0A</color>
+    <color name="icon_tint_violet">#6741D9</color>
+
+    <color name="scrim">#99081418</color>
+    <color name="ic_launcher_bg">#10B7A9</color>
+    <color name="bar_track">#E3ECEF</color>
+</resources>

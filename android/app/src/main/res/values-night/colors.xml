@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0C1215</color>
+    <color name="surface">#151E23</color>
+    <color name="surface_alt">#1D2930</color>
+    <color name="card_stroke">#223139</color>
+    <color name="divider">#223139</color>
+    <color name="ripple">#332BD4A6</color>
+
+    <color name="text_primary">#EAF4F2</color>
+    <color name="text_secondary">#8FA5A9</color>
+    <color name="text_tertiary">#5F767B</color>
+    <color name="text_on_brand">#FFFFFF</color>
+
+    <color name="brand">#23D3A2</color>
+    <color name="brand_dark">#14B893</color>
+    <color name="brand_2">#2CB9E0</color>
+    <color name="brand_soft">#12312B</color>
+    <color name="hero_start">#12B98F</color>
+    <color name="hero_mid">#0D9F9B</color>
+    <color name="hero_end">#0A7FAE</color>
+
+    <color name="success">#23D3A2</color>
+    <color name="warning">#FFB454</color>
+    <color name="warning_soft">#3A2B12</color>
+    <color name="danger">#FF6B6F</color>
+    <color name="danger_soft">#3B1D20</color>
+
+    <color name="icon_bg_mint">#12332B</color>
+    <color name="icon_bg_blue">#12303F</color>
+    <color name="icon_bg_amber">#3A2C12</color>
+    <color name="icon_bg_violet">#29244A</color>
+    <color name="icon_tint_mint">#3ADBA8</color>
+    <color name="icon_tint_blue">#5CB8FF</color>
+    <color name="icon_tint_amber">#FFB454</color>
+    <color name="icon_tint_violet">#A78BFA</color>
+
+    <color name="scrim">#B3060B0D</color>
+    <color name="ic_launcher_bg">#0D9F9B</color>
+    <color name="bar_track">#223139</color>
+</resources>
