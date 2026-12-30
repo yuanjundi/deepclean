@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showUpdateDialog(info: UpdateManager.ReleaseInfo) {
-        val notes = info.notes.trim().take(1500).ifBlank { "修复与优化" }
+        val notes = cleanMarkdown(info.notes).take(1600).ifBlank { "修复与优化" }
         val msg = buildString {
             append(notes)
             if (info.sizeBytes > 0) append("\n\n安装包大小：${formatBytes(info.sizeBytes)}")
@@ -114,6 +114,23 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("稍后", null)
             .setPositiveButton("立即更新") { _, _ -> startDownloadUpdate(info) }
             .show()
+    }
+
+    /** 把 Release 说明里的简单 Markdown 转成适合弹窗阅读的纯文本 */
+    private fun cleanMarkdown(s: String): String {
+        val sb = StringBuilder()
+        for (raw in s.lines()) {
+            var l = raw.trim()
+            when {
+                l.startsWith("### ") -> l = "【" + l.removePrefix("### ").trim() + "】"
+                l.startsWith("## ") -> l = l.removePrefix("## ").trim()
+                l.startsWith("# ") -> l = l.removePrefix("# ").trim()
+            }
+            l = l.replace("**", "").replace("`", "")
+            if (l.startsWith("- ")) l = "· " + l.removePrefix("- ")
+            sb.append(l.trimEnd()).append('\n')
+        }
+        return sb.toString().trim()
     }
 
     private fun startDownloadUpdate(info: UpdateManager.ReleaseInfo) {

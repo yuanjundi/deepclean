@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.2.1（2026-12-30）
+
+### 优化
+- 更新弹窗把 Release 说明里的 Markdown（`##`、`**`、`- `）转成易读的纯文本，不再满屏符号
+- 发布脚本：Release 附件名统一用 ASCII 规范名（`DeepClean-v1.2.1.apk`、`DeepClean-RootModule-v1.1.0.zip`），避免中文文件名被 GitHub 剥离成 `-v1.2.0.apk`
+- 已在 GitHub 发布：`https://github.com/yuanjundi/deepclean/releases`
+
 ## v1.2.0（2026-12-30）
 
 ### 新增
