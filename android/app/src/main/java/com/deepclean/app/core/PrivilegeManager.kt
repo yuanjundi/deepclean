@@ -13,21 +13,23 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-enum class PrivMode { NONE, ROOT, SHIZUKU }
-
-enum class ShizukuState { NOT_INSTALLED, NOT_RUNNING, UNAUTHORIZED, AUTHORIZED }
-
 /**
- * 权限中枢：决定当前用哪个身份执行命令。
- *  - ROOT    : su (uid 0)
+ * 执行身份：
+ *  - ROOT    : su (uid 0)，来自 Magisk / KernelSU / APatch / 裸 su
+ *  - TEMP    : 内置「内部 Root 获取」得到的临时 Root（本机 adbd 以 root 监听的 ADB 通道）
  *  - SHIZUKU : Shizuku 授权的 shell (uid 2000)
  *  - NONE    : 应用自身 uid
  */
+enum class PrivMode { NONE, ROOT, TEMP, SHIZUKU }
+
+enum class ShizukuState { NOT_INSTALLED, NOT_RUNNING, UNAUTHORIZED, AUTHORIZED }
+
 class PrivilegeManager private constructor(private val app: Context) {
 
     companion object {
         const val PREFS = "deepclean_prefs"
         const val KEY_MODE = "priv_mode"
+        const val KEY_TEMP_PORT = "temp_root_port"
         const val SHIZUKU_REQUEST_CODE = 4201
         const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
 
@@ -55,9 +57,20 @@ class PrivilegeManager private constructor(private val app: Context) {
     @Volatile var lastRefreshAt: Long = 0L; private set
     @Volatile var lastMode: String = "auto"; private set
 
-    private var rootCheckedAt = 0L
+    // ---- 内置 Root 管理器 / 临时 Root 状态 ----
+    @Volatile var tempPort: Int = 0; private set
+    @Volatile var tempOk: Boolean = false; private set
+    @Volatile var rootManagers: List<RootManagerApp> = emptyList(); private set
+    @Volatile var suBinaries: List<String> = emptyList(); private set
+    @Volatile var rootIdLine: String = ""; private set
+    @Volatile var rootSelinux: String = ""; private set
+    @Volatile var rootManagerHint: String = ""; private set
 
-    /** 用户偏好：auto / root / shizuku / none */
+    private var rootCheckedAt = 0L
+    private var tempCheckedAt = 0L
+    private val adbRootShell = AdbRootShell { tempPort }
+
+    /** 用户偏好：auto / root / temp / shizuku / none */
     var prefMode: String
         get() = prefs.getString(KEY_MODE, "auto") ?: "auto"
         set(v) {
@@ -67,11 +80,23 @@ class PrivilegeManager private constructor(private val app: Context) {
     val executor: ShellExecutor
         get() = when (activeMode) {
             PrivMode.ROOT -> RootShell
+            PrivMode.TEMP -> adbRootShell
             PrivMode.SHIZUKU -> ShizukuShell
             else -> LocalShell
         }
 
     val isElevated: Boolean get() = activeMode != PrivMode.NONE
+
+    /** 是否具备 uid 0 级能力（常规 Root 或内置临时 Root） */
+    val isRoot: Boolean get() = activeMode == PrivMode.ROOT || activeMode == PrivMode.TEMP
+
+    /** 当前模式名称（用于状态展示） */
+    fun modeLabel(m: PrivMode = activeMode): String = when (m) {
+        PrivMode.ROOT -> "Root 模式"
+        PrivMode.TEMP -> "临时 Root 模式"
+        PrivMode.SHIZUKU -> "Shizuku 模式"
+        PrivMode.NONE -> "普通模式"
+    }
 
     init {
         try {
@@ -99,26 +124,45 @@ class PrivilegeManager private constructor(private val app: Context) {
     fun lastModeLabel(): String = when (lastMode) {
         "auto" -> "自动"
         "root" -> "Root"
+        "temp" -> "临时 Root"
         "shizuku" -> "Shizuku"
         else -> "普通"
     }
+
+    /** 当前是否检测到任意可用的 Root 能力（常规 su 或临时 Root 通道） */
+    val hasAnyRoot: Boolean get() = rootAvailable || tempOk
 
     /** 后台线程同步刷新，返回最新模式 */
     fun refreshSync(): PrivMode {
         val now = System.currentTimeMillis()
         // root 探测每次都要真正跑一下 su（首次可能弹授权框），缓存 45 秒
         val rootOk = if (now - rootCheckedAt < 45_000L) rootAvailable else detectRoot()
-        val sh = detectShizuku()
         rootAvailable = rootOk
+        // Root 管理器 / su 二进制检测（轻量）
+        try { rootManagers = RootTools.detectManagers(app) } catch (_: Throwable) { rootManagers = emptyList() }
+        try { suBinaries = RootTools.findSuBinaries() } catch (_: Throwable) { suBinaries = emptyList() }
+        // 内置临时 Root：只有之前启用过才探测本机 ADB 通道
+        tempPort = prefs.getInt(KEY_TEMP_PORT, 0)
+        val temp = if (tempPort > 0 && !rootOk) {
+            if (now - tempCheckedAt < 20_000L && tempOk) true else detectTempRoot(tempPort)
+        } else false
+        tempOk = temp
+        val sh = detectShizuku()
         shizukuState = sh
         val pref = prefMode
         lastMode = pref
         val mode = when (pref) {
-            "root" -> if (rootOk) PrivMode.ROOT else PrivMode.NONE
+            "root" -> when {
+                rootOk -> PrivMode.ROOT
+                temp -> PrivMode.TEMP
+                else -> PrivMode.NONE
+            }
+            "temp" -> if (temp) PrivMode.TEMP else PrivMode.NONE
             "shizuku" -> if (sh == ShizukuState.AUTHORIZED) PrivMode.SHIZUKU else PrivMode.NONE
             "none" -> PrivMode.NONE
             else -> when {
                 rootOk -> PrivMode.ROOT
+                temp -> PrivMode.TEMP
                 sh == ShizukuState.AUTHORIZED -> PrivMode.SHIZUKU
                 else -> PrivMode.NONE
             }
@@ -147,20 +191,54 @@ class PrivilegeManager private constructor(private val app: Context) {
         return rootAvailable
     }
 
-    /** 异步强制重新探测 root */
+    /** 异步强制重新探测 root（会触发 Root 管理器的授权弹窗） */
     fun recheckRootAsync(onDone: ((PrivMode) -> Unit)? = null) {
         rootCheckedAt = 0L
         refreshAsync(onDone)
     }
 
     private fun detectRoot(): Boolean {
-        val r = try {
-            RootShell.exec("id", 8000)
+        val id = try {
+            RootTools.probeRoot()
         } catch (_: Throwable) {
-            ShellResult(-1, "", "")
+            RootTools.RootIdentity(false)
         }
         rootCheckedAt = System.currentTimeMillis()
-        return r.ok && r.out.contains("uid=0")
+        rootAvailable = id.ok
+        rootIdLine = id.idLine
+        rootSelinux = id.selinux
+        rootManagerHint = id.managerHint
+        return id.ok
+    }
+
+    private fun detectTempRoot(port: Int): Boolean {
+        tempCheckedAt = System.currentTimeMillis()
+        val c = AdbClient("127.0.0.1", port, 1800)
+        return try {
+            if (c.handshake() != AdbClient.Handshake.CONNECTED) return false
+            c.shell("id").contains("uid=0")
+        } catch (_: Throwable) {
+            false
+        } finally {
+            c.close()
+        }
+    }
+
+    /** 内部 Root 获取成功后调用：记住端口并切到「临时 Root」模式 */
+    fun activateTempRoot(port: Int) {
+        prefs.edit().putInt(KEY_TEMP_PORT, port).apply()
+        tempPort = port
+        tempCheckedAt = 0L
+        prefMode = "temp"
+        refreshSync()
+    }
+
+    fun clearTempRoot() {
+        prefs.edit().remove(KEY_TEMP_PORT).apply()
+        tempPort = 0
+        tempOk = false
+        if (prefMode == "temp") prefMode = "auto"
+        refreshSync()
     }
 
     private fun isShizukuInstalled(): Boolean = try {
@@ -197,10 +275,10 @@ class PrivilegeManager private constructor(private val app: Context) {
         }
     }
 
-    /** 打开 Shizuku 应用（未安装返回 false） */
-    fun openShizukuApp(): Boolean {
+    /** 打开指定包名的应用（未安装返回 false） */
+    fun openApp(pkg: String): Boolean {
         return try {
-            val intent = app.packageManager.getLaunchIntentForPackage(SHIZUKU_PKG)
+            val intent = app.packageManager.getLaunchIntentForPackage(pkg)
             if (intent == null) false else {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 app.startActivity(intent)
@@ -210,6 +288,9 @@ class PrivilegeManager private constructor(private val app: Context) {
             false
         }
     }
+
+    /** 打开 Shizuku 应用（未安装返回 false） */
+    fun openShizukuApp(): Boolean = openApp(SHIZUKU_PKG)
 
     /** 是否已拿到「使用情况访问」权限（读取各应用缓存大小需要） */
     fun hasUsageAccess(): Boolean {
@@ -230,7 +311,7 @@ class PrivilegeManager private constructor(private val app: Context) {
         }
     }
 
-    /** 在有 Root/Shizuku 时自动授予自己「使用情况访问」；返回是否成功 */
+    /** 在有 Root/临时Root/Shizuku 时自动授予自己「使用情况访问」；返回是否成功 */
     fun ensureUsageAccess(): Boolean {
         if (hasUsageAccess()) return true
         if (!isElevated) return false
@@ -242,4 +323,18 @@ class PrivilegeManager private constructor(private val app: Context) {
     }
 
     val isShizukuInstalledPublic: Boolean get() = isShizukuInstalled()
+
+    /** 当前 Root 方案的人类可读名称（用于内置 Root 管理器页面与横幅） */
+    fun rootSolutionLabel(): String {
+        return when (activeMode) {
+            PrivMode.ROOT -> {
+                val hint = rootManagerHint.ifBlank {
+                    rootManagers.firstOrNull()?.kind ?: ""
+                }
+                if (hint.isNotBlank()) "Root（$hint）" else if (suBinaries.isNotEmpty()) "Root（su）" else "Root"
+            }
+            PrivMode.TEMP -> "临时 Root（内部 ADB 通道 :$tempPort）"
+            else -> "未获取 Root"
+        }
+    }
 }

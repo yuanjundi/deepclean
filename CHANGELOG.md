@@ -1,5 +1,30 @@
 # 更新日志
 
+## v1.3.0（2026-12-30）
+
+### 新增
+- **内置 Root 管理器**（「权限模式」页 → 内置 Root 管理器）：参考「奶蛙提权」架构，自动检测 Root 方案 / Root 管理器（Magisk、Magisk Alpha/Delta、KernelSU、KernelSU Next、APatch、SuperSU、KingRoot 等）/ su 二进制 / 内核与设备指纹 / Shizuku / ADB 根通道 / 深度清理模块安装状态，并提供「授权 Root」「自动获取临时 Root」「打开 Root 管理器」。
+- **全自动「内部 Root 获取（临时 Root）」**（需先授权 Shizuku 作为 shell 通道）：
+  1. 检测 su / Root 管理器；已有可用 Root 直接返回；
+  2. 读取设备指纹：内核 release（`uname -r`）、机型（`Build.MODEL / DEVICE / PRODUCT / 厂商+型号`）、系统版本（`Build.DISPLAY` 原文 + 其中的数字版本片段）、Android 版本、ABI、SELinux；
+  3. 先尝试本机 ADB root 通道（`127.0.0.1` 的 adb tcp 端口 / 5555；`ro.debuggable=1` 时用 Shizuku 重启 adbd 为 root）；
+  4. **按参考实现规则自动匹配提权载荷**：内核链（6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5），6.1.145 / 6.1.172 链按「机型 + 系统版本」contains 子串匹配，其余按完整内核 release 匹配；命中多个按精确度排序逐个执行，**失败自动换下一个候选**；
+  5. 每个载荷经 Shizuku shell 推送到 `/data/local/tmp/deepclean-payloads/<链>/<载荷>-<时间>-<随机>`，统一 `chmod 755`，注入 `NAIWA_*` 系列环境变量（与参考实现一致）后后台执行入口（默认 `run.sh`），`payload.log` 实时回传到「执行日志」；
+  6. 退出码 0 / 完成标记（`fake chain complete`、`KSU_STATE READY`）视为载荷成功：若 `su` 已可用则直接获得 Root；若已拉起 KernelSU / SukiSU Nova 则提示并一键打开管理器授权；超时（300 秒）不强杀进程（避免 parked 进程异常）；
+  7. 兜底仍支持 `/data/adb/deepclean/exploits/<CVE>/payload` 通用漏洞目录（按公开漏洞参考表逐个校验 su）。
+- **导入提权载荷（APK / zip）**：App 本身**不内置任何漏洞利用代码**；在内置 Root 管理器页点「导入提权载荷」选择自备的提权 APK（例如 奶蛙提权 APK）或载荷 zip，仅提取其中的 `assets/payloads/**` 与 `assets/cve99490/**`、`assets/cve99491/**`、`assets/ic_timer/**` 到应用私有目录（实测导入参考 APK：20 个载荷 / 133 个文件 / 28.5 MB，覆盖 6.1.145×15、6.12×1、6.18×1、6.6.127×1、98260×2）；支持「清空」已导入载荷。
+- **无 Root 引导弹窗**：启动 / 回到首页时自动检测，未检测到 Root 管理器与可用 Root 时弹出提示，可选「启用内部 Root 获取」（直达并自动开始流程）、「授权 Root」或「暂不」（已选择「普通模式 / Shizuku 模式」偏好时不再打扰）。
+- **临时 Root 模式（`PrivMode.TEMP`）**：内部 Root 获取成功（ADB root 通道）后，本机 adb root 通道作为 `uid 0` 执行器接入全部清理能力（逐应用缓存 / code_cache / WebView 缓存、系统垃圾、页缓存、TRIM 等），首页与权限模式页显示「临时 Root 模式」，重启或 adbd 关闭后自动失效并可重新获取。
+
+### 优化
+- 全部 `activeMode == ROOT` 判断改为 `pm.isRoot`（含临时 Root），应用缓存、系统垃圾、加速、一键深度清理对临时 Root 一视同仁。
+- Root 管理器页底部「打开 Root 管理器」、清理模块状态仅在 uid 0（Root / 临时 Root）时查询，避免 Shizuku 下误报「未安装」。
+
+### 实测（MuMu 模拟器 Android 15，调试包）
+- 未检测到 Root 时首页弹窗 → 点「启用内部 Root 获取」→ 自动申请 Shizuku 授权 → 授权后自动继续 → 输出检测、匹配、ADB 通道（adbd 为 uid 2000 非 root）、载荷尝试与结论的完整日志；
+- 导入自备测试载荷包：命中 3 个（内核精确匹配 2 个 + 机型/系统版本匹配 1 个），6.1.145 链同机型负例未命中；依次执行载荷 A（退出码 1）→ 自动换载荷 B（完成标记）并实时回传每行日志；
+- 导入参考 APK：20 个载荷描述全部识别，私有目录 `files/payloads/` 下为 6.1.145、6.12、6.18、6.6.127、98260 与 cve99490 / cve99491 / ic_timer。
+
 ## v1.2.1（2026-12-30）
 
 ### 优化

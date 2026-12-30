@@ -1,10 +1,10 @@
-# 深度清理（DeepClean）v1.2.1
+# 深度清理（DeepClean）v1.3.0
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.2.1.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项与 **GitHub 自动更新** |
+| **App**（`dist/深度清理-v1.3.0.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷） |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
@@ -12,9 +12,9 @@
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
 - 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
-- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.2.1`）
-- 应用包名 `com.deepclean.app`，v1.2.1（versionCode 4），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`4c4dccbf4b3e3d0b38fed67d1449113ac0b85605b6e14a7fa25562ba5078cfd5`
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.0`）
+- 应用包名 `com.deepclean.app`，v1.3.0（versionCode 5），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`3e43532f64eca5406439e12243d0c0161ffc114e4c2b3d016798be2a9a4ca2df`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -89,7 +89,24 @@
 - 下载 Release 中第一个 `.apk` 附件到应用私有目录 `getExternalFilesDir("update")`，经 `FileProvider` 调起系统安装器（首次需在系统设置里允许「安装未知应用」）；
 - 下载失败会给出原因并提供「打开 Release 页面」用浏览器手动下载；
 - 发布新版本：改 `versionName/versionCode` → 构建 Release → 更新 `CHANGELOG.md` → `python tools/publish_github.py --tag v1.2.2`（token 见第 6 节）；Release 附件统一用 ASCII 名 `DeepClean-<tag>.apk` / `DeepClean-RootModule-v<模块版本>.zip`。
-- 已发布：`v1.2.0`（首个 Release）与 `v1.2.1`（更新弹窗 Markdown 排版优化 + 附件 ASCII 命名）；v1.2.0 客户端实测能自动检测到 v1.2.1。
+- 已发布：`v1.2.0`（首个 Release）、`v1.2.1`（更新弹窗 Markdown 排版优化 + 附件 ASCII 命名）、`v1.3.0`（内置 Root 管理器 / 自动临时 Root / 导入提权载荷）；v1.2.0 客户端实测能自动检测到 v1.2.1。
+
+### 1.6 内置 Root 管理器与自动获取临时 Root（v1.3.0 新增）
+
+入口：「权限模式」页 →「内置 Root 管理器」卡片；首页启动/返回时若未检测到 Root 管理器与可用 Root，也会弹窗提示「启用内部 Root 获取 / 授权 Root / 暂不」（已选「普通模式 / Shizuku 模式」偏好时不再打扰）。
+
+- **自动检测**：Root 权限（`su` / `uid=0` / SELinux）、Root 管理器（Magisk、Magisk Alpha/Delta、KernelSU、KernelSU Next、APatch、SuperSU、KingRoot 等）、内核与设备指纹、Shizuku 状态、ADB 根通道、深度清理模块安装状态。
+- **授权 Root**：发起 `su -c id` 触发管理器弹窗；成功后 `PrivMode.ROOT`。
+- **自动获取临时 Root（全自动，需先授权 Shizuku 作为 shell 通道）**：
+  1. 检测已有 `su` / Root 管理器，已可用直接返回；
+  2. 读取设备指纹：内核 release（`uname -r`）、机型（`Build.MODEL / DEVICE / PRODUCT / 厂商+型号`）、系统版本（`Build.DISPLAY` 原文 + 其中的数字版本片段）、Android 版本、ABI、SELinux；
+  3. 先试本机 ADB root 通道（`127.0.0.1` 的 adb tcp 端口 / 5555；`ro.debuggable=1` 时用 Shizuku 重启 adbd 为 root），成功即进入 **临时 Root 模式（`PrivMode.TEMP`）**，通过内置 `AdbRootShell` 以 uid 0 执行全部清理能力；
+  4. **提权载荷自动匹配（参考「奶蛙提权」规则）**：内核链 `6.1.145 / 6.1.172 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5`；`6.1.145 / 6.1.172` 链按「机型 + 系统版本」contains 子串匹配（忽略大小写），其余链按完整内核 release 匹配；同时写了 `kernel` 与 `models/systemVersions` 时都需命中；命中多个按精确度排序**逐个执行，失败自动换下一个**；
+  5. 每个载荷经 Shizuku shell 推送到 `/data/local/tmp/deepclean-payloads/<链>/<载荷>-<时间>-<随机>`，统一 `chmod 755`，注入 `NAIWA_*` 环境变量（`CHAIN / PAYLOAD_ID / PAYLOAD_NAME / PAYLOAD_DIR / ENTRY / KERNEL / MODEL / BUILD_MODEL / DEVICE / PRODUCT / SYSTEM_VERSION / ANDROID_VERSION / SDK / SELINUX / ROOT_MANAGER_ID / NAME / PACKAGE`，`payload.json` 的 `env` 可覆盖）后后台执行入口（默认 `run.sh`），`payload.log` 实时回传到「执行日志」；
+  6. 退出码 `0` 或完成标记（`fake chain complete` / `KSU_STATE READY`）视为载荷成功：`su` 可用则直接获得 Root；若已拉起 KernelSU / SukiSU Nova 则弹窗提示并一键打开管理器授权；超时 300 秒不强杀进程（避免 parked 进程异常，需重启清理）；
+  7. 兜底：仍支持 `/data/adb/deepclean/exploits/<CVE>/payload` 通用漏洞目录（按公开漏洞参考表逐个校验 `su`）。
+- **导入提权载荷（APK / zip）**：App **不内置任何漏洞利用代码**。在 Root 管理器页点「导入提权载荷」选择自备的提权 APK（如 奶蛙提权 APK）或载荷 zip，仅提取 `assets/payloads/**` 与 `assets/cve99490/**`、`assets/cve99491/**`、`assets/ic_timer/**` 到应用私有目录 `filesDir/payloads/`（`payload.json` 字段：`name/entry/chain/kernel(s)/model(s)/systemVersion(s)/env/args`），并支持「清空」已导入载荷。实测导入参考 APK：20 个载荷 / 133 个文件 / 28.5 MB（6.1.145×15、6.12×1、6.18×1、6.6.127×1、98260×2 + 公共组件 cve99490 / cve99491 / ic_timer）。
+- **临时 Root 模式**：`PrivMode.TEMP` 与 `ROOT` 在全部清理逻辑中一视同仁（`PrivilegeManager.isRoot`），首页状态 chip 显示「临时 Root 模式」；端口记在 `SharedPreferences: temp_root_port`，重启或 adbd 关闭后探测失败自动回退。
 
 ---
 
@@ -204,6 +221,14 @@ JS 通过 `ksu.exec(cmd, "{}", callbackName)` 调用 `deepclean.sh`；检测不�
 |---|---|---|
 | ![](docs/shots/50_update_dialog.png) | ![](docs/shots/51_update_downloading.png) | ![](docs/shots/52_update_installer.png) |
 
+| 未检测到 Root 引导弹窗 | 内置 Root 管理器（未导入载荷） | 导入参考 APK（20 个载荷） |
+|---|---|---|
+| ![](docs/shots/60_home_root_prompt.png) | ![](docs/shots/63_root_mgr_payloads_empty.png) | ![](docs/shots/69_root_mgr_naiwa_20.png) |
+
+| 自动获取临时 Root 执行日志（载荷 A 失败 → 自动换 B） |
+|---|
+| ![](docs/shots/66_root_mgr_payload_log.png) |
+
 （v1.0 的暗色主题、权限页、Shizuku 授权弹窗等截图同样保留在 `docs/shots/`）
 
 ---
@@ -257,8 +282,22 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 - `CLEAN_TRASH=1`：仅删除回收站目录；`config` 非法值被拒；`webui status` 返回合法 JSON；`status` / `log` / `help` / `action.sh` 入口均正常；配置持久化正常。
 - 期间修复：`fmt_kb` 32 位整数溢出（>20 GB 显示 `-5.-77 GB`）；缩略图/回收站 find 误排除 `DCIM`、`Pictures`（App 同步修复）。
 
-### 7.3 仍待真机 / 真实环境验证
+### 7.3 v1.3.0 内置 Root 管理器 / 临时 Root 实测（Debug）
+| 项目 | 结果 |
+|---|---|
+| 未检测到 Root 时首页自动弹窗「未检测到 Root 权限」→ 启用内部 Root 获取 / 授权 Root / 暂不 | ✅ 截图 60 |
+| 点「启用内部 Root 获取」→ 自动申请 Shizuku 授权 → 点「始终允许」后自动继续，无需再点按钮 | ✅ 截图 61/62 |
+| 检测结果：su 不可用、无 Root 管理器、内核 6.1.90-perf+ · ABR-AL80 · V417IR release-keys · Android 15 (SDK 35) · x86_64 · SELinux Permissive、Shizuku 已授权、ADB 根通道 adbd 为 uid=2000 非 root、清理模块仅 Root/临时 Root 可查 | ✅ 截图 62 |
+| 公开漏洞参考表匹配：CVE-2023-3269 StackRot、CVE-2024-1086 nf_tables | ✅ |
+| 导入自备测试载荷包（SAF 选择 zip）：01 失败载荷（kernel 精确）、02 成功载荷（kernel 精确）、03 机型+系统版本匹配（ABR-AL80 + V417IR）、6.1.145 链同机型负例 → 命中 3 个、负例被链规则排除 | ✅ 截图 68 |
+| 一键自动获取：载荷 A 推送 → 执行 → 日志逐行回传 → 退出码 1 → 「自动换下一个候选」→ 载荷 B 执行 → `fake chain complete` → 判定成功；公共组件 cve99490/ko_patch 自动补入暂存目录；失败载荷远端目录自动清理 | ✅ 截图 66 |
+| 导入参考 APK「奶蛙提权 3.0.8」：仅提取 `assets/payloads` + `cve99490` + `cve99491` + `ic_timer` → 20 个载荷描述 / 133 个文件 / 28.5 MB；链统计 `6.1.145×15、6.12×1、6.18×1、6.6.127×1、98260×2`；当前模拟器内核 6.1.90 无匹配项时如实提示 | ✅ 截图 67/69 |
+| 「清空」已导入载荷 → 目录删除、状态恢复「尚未导入」 | ✅ |
+
+### 7.4 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
+- 真实设备上的「内部 Root 获取」：MuMu 模拟器为 user build 且内核 6.1.90，不在参考载荷链内，且没有 KernelSU/可加载 LKO 环境，因此仅验证了编排、匹配、推送、执行、日志、失败自动换下一个的完整链路；真机 vivo / iQOO（如 6.1.145 / 6.6.127 / 6.12 / 6.18）上载荷本身能否成功取决于内核补丁、SELinux 与是否安装 KernelSU / SukiSU Nova。
+- 参考 App 的「解析偏移」：6.12 / 6.6.127 部分内核需要从 boot.img / OTA 解析生成 `profile.txt`、`gates.env`、`syms`；本 App 暂未内置解析器，可先用参考 App 解析后把对应文件放进导入的载荷目录（或等待后续版本接入）。
 - 模块在 Magisk / KernelSU / APatch 管理器中的**实际刷入、重启生效、`action.sh` 按钮、WebUI 渲染**：无 Root 环境，未实机验证（脚本与安装器逻辑按三者规范编写，`update-binary` 走 Magisk 模板，`customize.sh` 同时被三种安装器 source）。
 - GitHub 自动更新已完成端到端实测（见 7.1）；vivo/OriginOS 真机上 Shizuku 的 `pm trim-caches` 行为待确认。
 - `service.sh` 的开机清理与每日定时循环未在真实开机流程中跑过（沙盒只验证了 `load_cfg` 与脚本本身）。
@@ -269,7 +308,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 
 - 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
 - Releases：
-  - `v1.2.1`（latest）：`DeepClean-v1.2.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.0`（latest）：`DeepClean-v1.3.0.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.2.1`：`DeepClean-v1.2.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.2.0`：`DeepClean-v1.2.0.apk`、`DeepClean-RootModule-v1.1.0.zip`
 - 发布方式：`python tools/publish_github.py --tag v1.2.x`（脚本读取 `deepclean/.github_token` 或环境变量 `GITHUB_TOKEN`；该文件已在 `.gitignore` 中，不会入库）。GitHub 附件名只接受 ASCII，脚本会把中文文件名规范成 `DeepClean-<tag>.apk` / `DeepClean-RootModule-v<版本>.zip`。
 - 安全提示：本次使用的 token 曾出现在聊天记录里，建议用完后到 GitHub → Settings → Developer settings → Personal access tokens 撤销或更换；撤销后删除 `deepclean/.github_token` 即可（不影响已安装的 App 与已发布 Release）。
@@ -283,3 +323,4 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 - `StorageStatsManager.cacheBytes` 含目录块开销，个别应用清完仍可能 >128 KB（如正在运行的 App 的 code_cache 立即重建），此时会如实显示。
 - GitHub Release 附件在部分网络环境可能下载缓慢/失败（`objects.githubusercontent.com`），失败时可点「打开 Release 页面」手动下载。
 - 模块未在真实 Root 管理器里刷入验证；「回收站」「已卸载残留」删除后不可恢复，需手动勾选确认。
+- 临时 Root 的载荷由用户自行导入（App 不内置漏洞利用代码）；参考 APK 的 6.6.127 / 6.12 部分内核需先解析 boot.img 生成 profile，真机成功率取决于内核补丁与是否安装 KernelSU / SukiSU Nova。ADB 根通道仅在 adbd 以 root 运行时可用（userdebug/eng 或开启 adb root 的设备 / 模拟器）。

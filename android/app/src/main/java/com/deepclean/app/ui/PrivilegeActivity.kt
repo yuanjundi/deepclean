@@ -1,5 +1,6 @@
 package com.deepclean.app.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -8,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.deepclean.app.R
 import com.deepclean.app.core.PrivMode
 import com.deepclean.app.core.PrivilegeManager
+import com.deepclean.app.core.RootTools
 import com.deepclean.app.core.ShizukuState
 import com.deepclean.app.databinding.ActivityPrivilegeBinding
 import com.google.android.material.card.MaterialCardView
@@ -34,15 +36,18 @@ class PrivilegeActivity : AppCompatActivity() {
         b.header.btnBack.setOnClickListener { finish() }
 
         b.tvCapability.text = buildString {
-            append("● Root 模式：全部功能\n")
-            append("  逐应用清理内部 / 外部 cache、系统日志目录、存储垃圾，以及页缓存、TRIM、后台清理\n")
-            append("● Shizuku 模式：shell 权限\n")
+            append("● Root 模式 / 临时 Root 模式：全部功能（uid 0）\n")
+            append("  逐应用清理内部 / 外部 cache、code_cache、系统日志目录、存储垃圾，以及页缓存、TRIM、后台清理\n")
+            append("● Shizuku 模式：shell 权限（uid 2000）\n")
             append("  可访问的系统日志目录、外部 cache + 系统接口统一清理全部应用内部缓存、存储垃圾、后台清理 / 日志缓冲 / TRIM\n")
             append("● 普通模式：最小权限\n")
-            append("  仅本应用缓存、存储与内存信息查看")
+            append("  仅本应用缓存、存储与内存信息查看\n")
+            append("● 内置 Root 管理器\n")
+            append("  自动检测 Magisk / KernelSU / APatch / su 与内核版本；无 Root 时提供「内部 Root 获取（临时 Root）」：需先授权 Shizuku，按内核自动匹配已知漏洞并逐个尝试、失败自动换下一个")
         }
 
         b.cardRoot.setOnClickListener { choose("root") }
+        b.cardRootMgr.setOnClickListener { startActivity(Intent(this, RootManagerActivity::class.java)) }
         b.cardShizuku.setOnClickListener { choose("shizuku") }
         b.cardNone.setOnClickListener { choose("none") }
         b.btnShizukuAuth.setOnClickListener { onAuthClick() }
@@ -80,7 +85,7 @@ class PrivilegeActivity : AppCompatActivity() {
     }
 
     private fun toastResult() {
-        if (pm.prefMode == "root" && pm.activeMode != PrivMode.ROOT) {
+        if (pm.prefMode == "root" && !pm.isRoot) {
             Toast.makeText(this, "未检测到可用的 Root（su），已保持当前可用模式", Toast.LENGTH_LONG).show()
         } else if (pm.prefMode == "shizuku" && pm.activeMode != PrivMode.SHIZUKU) {
             Toast.makeText(this, "Shizuku 未授权或服务未运行", Toast.LENGTH_LONG).show()
@@ -91,6 +96,7 @@ class PrivilegeActivity : AppCompatActivity() {
 
     private fun modeName(m: PrivMode): String = when (m) {
         PrivMode.ROOT -> "Root 模式"
+        PrivMode.TEMP -> "临时 Root 模式"
         PrivMode.SHIZUKU -> "Shizuku 模式"
         else -> "普通模式"
     }
@@ -101,11 +107,29 @@ class PrivilegeActivity : AppCompatActivity() {
 
         // Root 状态
         if (pm.rootAvailable) {
-            b.tvRootStatus.text = "已检测到 Root（su 可用，uid 0）"
+            b.tvRootStatus.text = "已检测到 Root（su 可用，uid 0）" +
+                    (if (pm.rootManagerHint.isNotBlank()) " · ${pm.rootManagerHint}" else "")
+            b.tvRootStatus.setTextColor(ContextCompat.getColor(this, R.color.brand))
+        } else if (pm.tempOk) {
+            b.tvRootStatus.text = "已启用内部临时 Root（本机 ADB 通道 :${pm.tempPort}，uid 0）"
             b.tvRootStatus.setTextColor(ContextCompat.getColor(this, R.color.brand))
         } else {
-            b.tvRootStatus.text = "未检测到 Root（su 不可用）"
+            b.tvRootStatus.text = "未检测到 Root（su 不可用）· 可在下方「内置 Root 管理器」启用内部临时 Root"
             b.tvRootStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+        }
+
+        // 内置 Root 管理器入口摘要
+        b.tvRootMgrSub.text = buildString {
+            val mgrs = pm.rootManagers
+            if (mgrs.isNotEmpty()) append("检测到 ").append(mgrs.joinToString("、") { it.label })
+            else append("未检测到 Root 管理器")
+            val k = RootTools.readKernel()
+            if (k.release.isNotBlank()) {
+                append(" · 内核 ").append(k.release.substringBefore("-"))
+                val hit = RootTools.matchExploits(k)
+                if (hit.isNotEmpty()) append("（命中 ").append(hit.size).append(" 个漏洞候选）")
+            }
+            append(if (pm.rootAvailable) " · 已有 Root" else if (pm.tempOk) " · 临时 Root 已启用" else " · 可尝试内部 Root 获取")
         }
 
         // Shizuku 状态
@@ -135,10 +159,12 @@ class PrivilegeActivity : AppCompatActivity() {
         // 选中态
         val sel = when (pref) {
             "root" -> 0
+            "temp" -> 0
             "shizuku" -> 1
             "none" -> 2
             else -> when (active) {
                 PrivMode.ROOT -> 0
+                PrivMode.TEMP -> 0
                 PrivMode.SHIZUKU -> 1
                 else -> 2
             }

@@ -61,8 +61,8 @@ class AppCacheScanner(private val ctx: Context) {
         }
         val hasUsage = pm.hasUsageAccess()
 
-        // 1) Root：直接 du 统计「真正会清理的目录」的非空内容
-        if (mode == PrivMode.ROOT) {
+        // 1) Root / 临时 Root：直接 du 统计「真正会清理的目录」的非空内容
+        if (mode == PrivMode.ROOT || mode == PrivMode.TEMP) {
             val map = duByPackage(exec, installed.map { it.packageName }, rootDirs = true, includeCodeCache = includeCodeCache)
             val list = ArrayList<AppCacheInfo>()
             for (ai in installed) {

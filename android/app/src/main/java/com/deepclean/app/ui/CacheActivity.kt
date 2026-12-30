@@ -34,6 +34,7 @@ class CacheActivity : AppCompatActivity() {
     private var appliedMode: PrivMode? = null
     private var lastDeep: Boolean = false
     private var suppressCb = false
+    private val isRoot: Boolean get() = pm.isRoot
 
     private val privListener: () -> Unit = {
         runOnUiThread {
@@ -72,7 +73,7 @@ class CacheActivity : AppCompatActivity() {
         b.btnCleanCache.setOnClickListener { doClean() }
         b.cbCodeCache.setOnCheckedChangeListener { _, _ ->
             // Root 模式下切换「含 code_cache」时重新统计，保证列表数字与即将清理的范围一致
-            if (!suppressCb && pm.activeMode == PrivMode.ROOT && !scanning) startScan()
+            if (!suppressCb && isRoot && !scanning) startScan()
         }
 
         pm.addListener(privListener)
@@ -108,9 +109,10 @@ class CacheActivity : AppCompatActivity() {
     private fun applyMode() {
         val mode = pm.activeMode
         val deep = Settings.isDeep(this)
-        when (mode) {
-            PrivMode.ROOT -> {
-                b.tvCacheMode.text = if (deep) "Root 模式 · 深度清理" else "Root 模式 · 可逐应用清理"
+        when {
+            isRoot -> {
+                val tag = if (mode == PrivMode.TEMP) "临时 Root 模式" else "Root 模式"
+                b.tvCacheMode.text = if (deep) "$tag · 深度清理" else "$tag · 可逐应用清理"
                 b.cbCodeCache.visibility = View.VISIBLE
                 suppressCb = true
                 b.cbCodeCache.isChecked = deep
@@ -121,7 +123,7 @@ class CacheActivity : AppCompatActivity() {
                     b.boxNote.visibility = View.GONE
                 }
             }
-            PrivMode.SHIZUKU -> {
+            mode == PrivMode.SHIZUKU -> {
                 b.tvCacheMode.text = if (deep) "Shizuku 模式 · 系统接口统一清理（深度）" else "Shizuku 模式 · 系统接口统一清理"
                 b.cbCodeCache.visibility = View.GONE
                 showNote("Shizuku（shell）权限无法按单个应用清理内部缓存（Android 9+ 系统限制）。将由系统接口统一清理全部应用的内部缓存，并逐个删除外部 cache 目录；全程不触碰应用数据。")
@@ -142,13 +144,13 @@ class CacheActivity : AppCompatActivity() {
 
     private fun refreshIdleNote() {
         val deep = Settings.isDeep(this)
-        when (pm.activeMode) {
-            PrivMode.ROOT -> if (deep) {
+        when {
+            isRoot -> if (deep) {
                 showNote("深度模式已开启：除 cache / code_cache 外，还会清理 WebView 与浏览器缓存子目录（Cache、Code Cache、GPUCache 等），不触碰 Cookies、Local Storage、IndexedDB 等登录数据。")
             } else {
                 b.boxNote.visibility = View.GONE
             }
-            PrivMode.SHIZUKU -> showNote("Shizuku（shell）权限无法按单个应用清理内部缓存（Android 9+ 系统限制）。将由系统接口统一清理全部应用的内部缓存，并逐个删除外部 cache 目录；全程不触碰应用数据。")
+            pm.activeMode == PrivMode.SHIZUKU -> showNote("Shizuku（shell）权限无法按单个应用清理内部缓存（Android 9+ 系统限制）。将由系统接口统一清理全部应用的内部缓存，并逐个删除外部 cache 目录；全程不触碰应用数据。")
             else -> showNote("当前只能清理本应用缓存。请到「权限模式」开启 Root 或 Shizuku，即可清理其他应用的缓存。")
         }
     }
@@ -156,8 +158,8 @@ class CacheActivity : AppCompatActivity() {
     private fun startScan() {
         if (scanning) return
         scanning = true
-        val includeCode = pm.activeMode == PrivMode.ROOT && b.cbCodeCache.isChecked
-        showBusy("正在扫描应用缓存…", if (pm.activeMode == PrivMode.ROOT) "统计 cache 目录实际占用" else "")
+        val includeCode = isRoot && b.cbCodeCache.isChecked
+        showBusy("正在扫描应用缓存…", if (isRoot) "统计 cache 目录实际占用" else "")
         pm.io.execute {
             val res = try {
                 scanner.scan(pm, includeCode) { done, total ->
@@ -172,8 +174,8 @@ class CacheActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 items = res.apps
                 selected.clear()
-                if (pm.activeMode == PrivMode.ROOT) selected.addAll(items.map { it.pkg })
-                val selectable = pm.activeMode == PrivMode.ROOT
+                if (isRoot) selected.addAll(items.map { it.pkg })
+                val selectable = isRoot
                 adapter = CacheAdapter(this, items, selectable, selected) { updateSummary() }
                 b.rvCache.adapter = adapter
                 b.tvCacheTotal.text = if (items.isEmpty() && res.source == AppCacheScanner.Source.UNAVAILABLE) "—" else formatBytes(res.totalCache)
@@ -198,7 +200,7 @@ class CacheActivity : AppCompatActivity() {
     }
 
     private fun selectAll(all: Boolean) {
-        if (pm.activeMode != PrivMode.ROOT) return
+        if (!isRoot) return
         selected.clear()
         if (all) selected.addAll(items.map { it.pkg })
         adapter?.notifyDataSetChanged()
@@ -210,8 +212,8 @@ class CacheActivity : AppCompatActivity() {
         val total = items.sumOf { it.cacheBytes }
         val selBytes = items.filter { selected.contains(it.pkg) }.sumOf { it.cacheBytes }
         val btn = b.btnCleanCache as MaterialButton
-        when (mode) {
-            PrivMode.ROOT -> {
+        when {
+            isRoot -> {
                 val selList = items.filter { selected.contains(it.pkg) }
                 val selCount = selList.size
                 btn.isEnabled = selCount > 0 && !cleaning && items.isNotEmpty()
@@ -219,7 +221,7 @@ class CacheActivity : AppCompatActivity() {
                 btn.text = if (selCount == 0) "请选择要清理的应用" else "$prefix 选中 $selCount 个应用 · ${formatBytes(selBytes)}"
                 btn.alpha = if (btn.isEnabled) 1f else 0.5f
             }
-            PrivMode.SHIZUKU -> {
+            mode == PrivMode.SHIZUKU -> {
                 btn.isEnabled = items.isNotEmpty() && !cleaning
                 btn.text = if (items.isEmpty()) "没有可清理的缓存" else "清理全部应用缓存 · ${formatBytes(total)}"
                 btn.alpha = if (btn.isEnabled) 1f else 0.5f
@@ -234,16 +236,15 @@ class CacheActivity : AppCompatActivity() {
             items.isEmpty() && mode != PrivMode.NONE -> "0 B"
             else -> formatBytes(total)
         }
-        b.tvSelectAll.visibility = if (mode == PrivMode.ROOT) View.VISIBLE else View.GONE
-        b.tvSelectNone.visibility = if (mode == PrivMode.ROOT) View.VISIBLE else View.GONE
+        b.tvSelectAll.visibility = if (isRoot) View.VISIBLE else View.GONE
+        b.tvSelectNone.visibility = if (isRoot) View.VISIBLE else View.GONE
     }
 
     private fun doClean() {
         if (cleaning) return
-        val mode = pm.activeMode
-        when (mode) {
-            PrivMode.ROOT -> cleanRoot()
-            PrivMode.SHIZUKU -> cleanShizuku()
+        when {
+            isRoot -> cleanRoot()
+            pm.activeMode == PrivMode.SHIZUKU -> cleanShizuku()
             else -> cleanOwn()
         }
     }
@@ -354,8 +355,8 @@ class CacheActivity : AppCompatActivity() {
     private fun applyScanResult(res: AppCacheScanner.Result, deep: Boolean) {
         items = res.apps
         selected.clear()
-        if (pm.activeMode == PrivMode.ROOT) selected.addAll(items.map { it.pkg })
-        adapter = CacheAdapter(this, items, pm.activeMode == PrivMode.ROOT, selected) { updateSummary() }
+        if (isRoot) selected.addAll(items.map { it.pkg })
+        adapter = CacheAdapter(this, items, isRoot, selected) { updateSummary() }
         b.rvCache.adapter = adapter
         b.tvCacheTotal.text = formatBytes(res.totalCache)
         b.tvCacheCount.text = "${items.size} 个应用"
@@ -365,7 +366,7 @@ class CacheActivity : AppCompatActivity() {
                 showNote("太干净了，没有发现可清理的缓存。")
             }
             pm.activeMode == PrivMode.SHIZUKU -> showNote("Shizuku（shell）权限无法按单个应用清理内部缓存（Android 9+ 系统限制）。将由系统接口统一清理全部应用的内部缓存，并逐个删除外部 cache 目录；全程不触碰应用数据。")
-            pm.activeMode == PrivMode.ROOT && deep -> showNote("深度模式已开启：除 cache / code_cache 外，还会清理 WebView 与浏览器缓存子目录（Cache、Code Cache、GPUCache 等），不触碰 Cookies、Local Storage、IndexedDB 等登录数据。")
+            isRoot && deep -> showNote("深度模式已开启：除 cache / code_cache 外，还会清理 WebView 与浏览器缓存子目录（Cache、Code Cache、GPUCache 等），不触碰 Cookies、Local Storage、IndexedDB 等登录数据。")
             else -> b.boxNote.visibility = View.GONE
         }
         updateSummary()

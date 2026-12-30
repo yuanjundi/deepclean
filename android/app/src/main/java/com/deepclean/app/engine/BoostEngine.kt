@@ -122,7 +122,7 @@ class BoostEngine {
 
     /** 丢弃内核页缓存（仅 Root；先 sync 保证不丢数据） */
     fun dropCaches(pm: PrivilegeManager): Boolean {
-        if (pm.activeMode != PrivMode.ROOT) return false
+        if (pm.activeMode != PrivMode.ROOT && pm.activeMode != PrivMode.TEMP) return false
         val r = pm.executor.exec("sync; echo 3 > /proc/sys/vm/drop_caches", 20_000)
         return r.ok && r.stderr.isBlank()
     }

@@ -104,13 +104,14 @@ class JunkActivity : AppCompatActivity() {
     private fun applyMode() {
         val mode = pm.activeMode
         val deep = Settings.isDeep(this)
-        when (mode) {
-            PrivMode.ROOT -> {
-                b.tvJunkMode.text = if (deep) "Root 模式 · 深度" else "Root 模式"
-                idleNote = "Root 模式：下方全部白名单目录均可清理。每一项只删除目录「内容」，不会删除系统目录本身，也不会触碰任何应用数据目录。" +
+        when {
+            pm.isRoot -> {
+                val tag = if (mode == PrivMode.TEMP) "临时 Root 模式" else "Root 模式"
+                b.tvJunkMode.text = if (deep) "$tag · 深度" else tag
+                idleNote = "$tag：下方全部白名单目录均可清理。每一项只删除目录「内容」，不会删除系统目录本身，也不会触碰任何应用数据目录。" +
                         if (deep) " 深度模式已开启：额外包含包解析缓存、进程统计、厂商日志、全盘空目录/日志/回收站，以及默认勾选的安装包与已卸载残留。" else ""
             }
-            PrivMode.SHIZUKU -> {
+            mode == PrivMode.SHIZUKU -> {
                 b.tvJunkMode.text = if (deep) "Shizuku 模式 · 深度" else "Shizuku 模式"
                 idleNote = "Shizuku 模式：可清理 ADB 临时文件（/data/local/tmp）与存储垃圾（缩略图、下载目录残留等）；标灰的「需 Root」项（ANR、tombstone、系统日志等）需要 Root 模式。" +
                         if (deep) " 深度模式已开启：额外包含全盘空目录、存储卡日志/临时文件、回收站与残留目录。" else ""

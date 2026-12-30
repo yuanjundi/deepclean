@@ -78,12 +78,15 @@ class BoostActivity : AppCompatActivity() {
     }
 
     private fun requireRoot(what: String): Boolean {
-        if (pm.activeMode == PrivMode.ROOT) return true
+        if (pm.isRoot) return true
         if (pm.activeMode == PrivMode.NONE) return requireElevated(what).let { false }
         MaterialAlertDialogBuilder(this)
             .setTitle("需要 Root 权限")
-            .setMessage("「$what」需要写入内核参数，Shizuku 提供的 shell 权限无法做到，请切换到 Root 模式。")
+            .setMessage("「$what」需要写入内核参数，Shizuku 提供的 shell 权限无法做到，请切换到 Root 模式，或在「内置 Root 管理器」中启用内部临时 Root。")
             .setNegativeButton("取消", null)
+            .setNeutralButton("内部 Root 获取") { _, _ ->
+                startActivity(Intent(this, RootManagerActivity::class.java).putExtra(RootManagerActivity.EXTRA_AUTO_TEMP, true))
+            }
             .setPositiveButton("去设置权限") { _, _ ->
                 startActivity(Intent(this, PrivilegeActivity::class.java))
             }
@@ -182,7 +185,7 @@ class BoostActivity : AppCompatActivity() {
             }
             var dropOk = false
             var dropDelta = 0L
-            if (pm.activeMode == PrivMode.ROOT) {
+            if (pm.isRoot) {
                 setBusyText("正在释放页缓存…", "")
                 val before = boost.readMem().availKb
                 dropOk = try { boost.dropCaches(pm) } catch (_: Throwable) { false }
@@ -202,7 +205,7 @@ class BoostActivity : AppCompatActivity() {
                 b.tvKillResult.text = if (killOk) "后台进程已清理，可用内存 +${formatBytes(deltaKb * 1024L)}" else "跳过（权限不足）"
                 b.tvDropResult.visibility = View.VISIBLE
                 b.tvDropResult.text = when {
-                    pm.activeMode != PrivMode.ROOT -> "需要 Root，已跳过"
+                    !pm.isRoot -> "需要 Root，已跳过"
                     dropOk -> "页缓存已释放，可用内存 +${formatBytes(dropDelta * 1024L)}"
                     else -> "执行失败"
                 }

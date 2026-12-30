@@ -226,7 +226,7 @@ class SystemJunkEngine(private val ctx: Context) {
             idx++
             onProgress?.invoke(idx, defs.size)
             when {
-                def.rootOnly && mode != PrivMode.ROOT ->
+                def.rootOnly && mode != PrivMode.ROOT && mode != PrivMode.TEMP ->
                     out.add(JunkEntry(def, 0, 0, available = false, denied = false))
                 def.kind == JunkKind.PATHS -> out.add(scanPaths(exec, def))
                 def.kind == JunkKind.DOWNLOAD_APK -> out.add(scanDownload(exec, def, JunkCatalog.DOWNLOAD_APK))

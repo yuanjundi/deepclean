@@ -64,6 +64,11 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".ui.RootManagerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <!-- Shizuku 授权通道：必须声明，否则无法接收 shell 权限 -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

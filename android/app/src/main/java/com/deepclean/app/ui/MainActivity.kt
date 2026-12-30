@@ -32,7 +32,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pm: PrivilegeManager
     private val boost = BoostEngine()
     private var busy = false
+    private var rootPrompterShown = false
     private val privListener: () -> Unit = { runOnUiThread { updatePrivChip() } }
+
+    companion object {
+        /** 本次进程是否已弹过「未检测到 Root」引导（避免反复打扰） */
+        @Volatile
+        private var rootPrompted = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -212,10 +219,42 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        rootPrompterShown = false
         updateDeepUi()
         updatePrivChip()
         updateStats()
-        pm.refreshAsync { runOnUiThread { updatePrivChip() } }
+        pm.refreshAsync {
+            runOnUiThread {
+                updatePrivChip()
+                maybePromptRoot()
+            }
+        }
+    }
+
+    /** 自动检测：无 Root 管理器 & 无可用 Root 时，提示「启用内部 Root 获取」或「授权 Root」 */
+    private fun maybePromptRoot() {
+        if (rootPrompterShown || rootPrompted) return
+        if (pm.lastRefreshAt == 0L) return
+        if (pm.hasAnyRoot) return
+        val pref = pm.prefMode
+        if (pref == "none" || pref == "shizuku") return
+        if (isFinishing || isDestroyed) return
+        rootPrompterShown = true
+        rootPrompted = true
+        val mgrText = if (pm.rootManagers.isNotEmpty())
+            "检测到 Root 管理器：${pm.rootManagers.joinToString("、") { it.label }}，但尚未获得 Root 授权。"
+        else "未检测到 Magisk / KernelSU / APatch 等 Root 管理器，也没有可用的 su。"
+        MaterialAlertDialogBuilder(this)
+            .setTitle("未检测到 Root 权限")
+            .setMessage("$mgrText\n\n· 启用内部 Root 获取：由内置 Root 管理器全自动获取临时 Root（需先授权 Shizuku 提供 shell 权限；按当前内核自动匹配已知漏洞并逐个尝试，失败自动换下一个）\n· 授权 Root：已安装 Root 管理器时发起 su 授权弹窗\n· 暂不：继续用当前模式（Shizuku / 普通模式）")
+            .setNegativeButton("暂不", null)
+            .setNeutralButton("授权 Root") { _, _ ->
+                startActivity(Intent(this, RootManagerActivity::class.java).putExtra(RootManagerActivity.EXTRA_AUTH_ONLY, true))
+            }
+            .setPositiveButton("启用内部 Root 获取") { _, _ ->
+                startActivity(Intent(this, RootManagerActivity::class.java).putExtra(RootManagerActivity.EXTRA_AUTO_TEMP, true))
+            }
+            .show()
     }
 
     override fun onDestroy() {
@@ -229,9 +268,10 @@ class MainActivity : AppCompatActivity() {
         val (text, dot) = when {
             !detected -> "检测中…" to R.drawable.bg_dot_grey
             mode == PrivMode.ROOT -> "Root 模式" to R.drawable.bg_dot_white
+            mode == PrivMode.TEMP -> "临时 Root 模式" to R.drawable.bg_dot_white
             mode == PrivMode.SHIZUKU -> "Shizuku 模式" to R.drawable.bg_dot_white
             pm.lastMode == "shizuku" -> "Shizuku 未授权" to R.drawable.bg_dot_amber
-            pm.lastMode == "root" -> "Root 不可用" to R.drawable.bg_dot_amber
+            pm.lastMode == "root" || pm.lastMode == "temp" -> "Root 不可用" to R.drawable.bg_dot_amber
             else -> "普通模式" to R.drawable.bg_dot_grey
         }
         b.tvPriv.text = text
@@ -286,12 +326,16 @@ class MainActivity : AppCompatActivity() {
                 .setTitle("需要更高权限")
                 .setMessage("「一键深度清理」需要 Root 或 Shizuku（shell）权限，才能清理其他应用的缓存与系统垃圾。\n\n当前只能清理本应用自己的缓存。")
                 .setNegativeButton("仅清本应用缓存") { _, _ -> cleanOwnOnly() }
+                .setNeutralButton("内部 Root 获取") { _, _ ->
+                    startActivity(Intent(this, RootManagerActivity::class.java).putExtra(RootManagerActivity.EXTRA_AUTO_TEMP, true))
+                }
                 .setPositiveButton("去设置权限") { _, _ ->
                     startActivity(Intent(this, PrivilegeActivity::class.java))
                 }
                 .show()
             return
         }
+        val rootMode = mode == PrivMode.ROOT || mode == PrivMode.TEMP
         busy = true
         showBusy("正在扫描应用缓存…", "读取各应用 cache 目录大小")
         pm.io.execute {
@@ -307,9 +351,9 @@ class MainActivity : AppCompatActivity() {
 
                 setBusyText("正在清理应用缓存…", "${pkgs.size} 个应用" + if (deep) " · 深度" else "")
                 val cacheOutcome: CleanOutcome = try {
-                    when (mode) {
-                        PrivMode.ROOT -> CacheCleaner(this@MainActivity).cleanSelectedRoot(pm, pkgs, includeCodeCache = deep, deep = deep)
-                        PrivMode.SHIZUKU -> CacheCleaner(this@MainActivity).cleanAllShizuku(pm, pkgs)
+                    when {
+                        rootMode -> CacheCleaner(this@MainActivity).cleanSelectedRoot(pm, pkgs, includeCodeCache = deep, deep = deep)
+                        mode == PrivMode.SHIZUKU -> CacheCleaner(this@MainActivity).cleanAllShizuku(pm, pkgs)
                         else -> CleanOutcome(0)
                     }
                 } catch (_: Throwable) {
@@ -341,7 +385,7 @@ class MainActivity : AppCompatActivity() {
                 if (deep) {
                     setBusyText("正在强力停用后台应用…", "保留微信/QQ/桌面/输入法")
                     forcedCount = try { boost.forceStopThirdParty(this@MainActivity, pm).first } catch (_: Throwable) { 0 }
-                    if (mode == PrivMode.ROOT) {
+                    if (rootMode) {
                         setBusyText("正在释放页缓存…", "")
                         dropOk = try { boost.dropCaches(pm) } catch (_: Throwable) { false }
                     }
