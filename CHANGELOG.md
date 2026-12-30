@@ -1,5 +1,24 @@
 # 更新日志
 
+## v1.3.4（2026-12-30）
+
+### 新增
+- **红米 / 小米机型内核参考表扩充到 20 个机型**：数据来源为小米官方内核源码仓库（MiCode/Xiaomi_Kernel_OpenSource，275 个分支），机型代号 / 机型 / 内核主分支 / Android 版本均来自官方分支命名（o=8…u=14）：
+  - 红米：Note 13 Pro（garnet）、K70 Pro（manet）、K40（alioth）、K20（davinci）、K20 Pro（cepheus）、Note 10 Pro（sweet）、Note 7 Pro（violet）、10X 4G/9/POCO M2（lancelot）、6/6A（cactus）；
+  - POCO：C40（frost）；小米：15（houji）、14（eagle）、13/13 Pro（fuxi）、13 Ultra（ishtar）、10 Ultra（cas）、11（venus）、11 青春版（lisa）、12 Pro（daumier）、MIX 3（perseus）、MAX3/Note 3（nitrogen）。
+- **官方资源入口（可点击打开）**：Root 管理器页新增「红米/小米机型内核参考」卡片，含三按钮：
+  - 「查看机型表」：弹窗列出 20 个机型，点单项打开该机型在 MiCode 官方仓库的内核源码分支；
+  - 「内核源码」：打开 MiCode 官方内核源码仓库主页；
+  - 「官方固件」：打开 MIUI 官方固件（OTA 完整包）下载页 `https://www.miui.com/download.html`。
+- 机型识别改为**代号精确命中优先**（device/product 里的 garnet/manet/alioth…），未命中才按内核主分支兜底（最多 4 个参考），避免同内核机型全部刷屏。
+- 合规边界不变：App 仍**不内置任何漏洞利用代码**，也不自动从 OTA 生成载荷；官方 OTA/内核源码入口只用于让用户获取自己设备的公开固件与内核资料，载荷继续由用户自备导入。
+
+### 实测（MuMu Android 15，Debug）
+- `tools/test_xiaomi_kernel.py` 扩充到 20 机型 + 新增红米 K70 Pro/K40/Note 10 Pro/小米 12 Pro 断言：**12/12 通过**（代号精确命中、内核链映射、精确链优先、非小米不误报）。
+- Root 管理器页新卡正确显示「共 20 个内置机型」，模拟器（伪装为 HUAWEI）如实显示「当前非小米/红米设备」，内核链 6.1 链（截图 78）。
+- 「查看机型表」弹窗完整显示 20 个机型的型号/代号/Android/内核/方案，底部有「官方固件下载」（截图 79）。
+- 「官方固件」按钮成功调起系统浏览器（ChromeTabbedActivity）。
+
 ## v1.3.3（2026-12-30）
 
 ### 新增

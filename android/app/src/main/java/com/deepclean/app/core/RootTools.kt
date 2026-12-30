@@ -303,14 +303,52 @@ object RootTools {
      * 数据来源：公开 root 工具项目（如 garnet 5.10.236 的 ADB preload.so 临时 root、小米 15 的 KSU+LSP、
      * 小米 10 Ultra cas 的自编译 KernelSU）以及高通平台常见内核分支；实际以支持设备 uname -r 为准。
      */
-    data class XiaomiKernelRef(val codename: String, val model: String, val kernel: String, val scheme: String)
+    data class XiaomiKernelRef(
+        val codename: String,
+        val model: String,
+        val kernel: String,          // 内核主分支（用于链匹配，实际 release 以设备 uname -r 为准）
+        val scheme: String,
+        val android: String = "",    // 官方内核源码分支对应的 Android 版本
+        val branch: String = ""      // MiCode 官方内核源码分支名（sourceUrl = 仓库主页 + /tree/<branch>）
+    ) {
+        val sourceUrl: String get() = if (branch.isBlank()) KERNEL_SOURCE_HOME else "$KERNEL_SOURCE_HOME/tree/$branch"
+    }
 
+    /** 小米 / 红米官方内核源码仓库主页（公开） */
+    const val KERNEL_SOURCE_HOME = "https://github.com/MiCode/Xiaomi_Kernel_OpenSource"
+    /** 小米 / 红米官方固件（OTA 完整包）下载入口（公开） */
+    const val FIRMWARE_DOWNLOAD_URL = "https://www.miui.com/download.html"
+
+    /**
+     * 小米 / 红米机型内核参考表（机型代号 + 机型 + 内核主分支 + Android 版本 + 官方内核源码分支）。
+     * 数据来源：MiCode 官方内核源码仓库 275 个分支 + 公开 root 工具资料；仅作识别与官方资源导航，
+     * 不含任何利用代码。机型代号与 Android 版本来自官方分支命名（o=8/p=9/q=10/r=11/s=12/t=13/u=14）。
+     */
     val XIAOMI_KERNELS: List<XiaomiKernelRef> = listOf(
-        XiaomiKernelRef("garnet", "红米 Note 13 Pro 4G", "5.10.236-android12-9", "ADB + preload.so 临时 Root（su: DOSTVER1.5，重启失效）"),
-        XiaomiKernelRef("cas", "小米 10 Ultra", "4.19 / 4.14 (sm8250)", "自编译 KernelSU 内核"),
-        XiaomiKernelRef("houji", "小米 15 / 15 Pro", "6.6.x (骁龙 8 Elite)", "KSU + LSP / 内核载荷（具体内核以实测为准）"),
-        XiaomiKernelRef("eagle", "小米 14 / 14 Pro", "6.6.x (骁龙 8 Gen 3)", "6.6 -generic 链载荷"),
-        XiaomiKernelRef("fuxi", "小米 13 / 13 Pro", "6.1.x / 5.15.x", "6.1 / 5.15 链载荷")
+        // —— 用户已确认 / 近期机型 ——
+        XiaomiKernelRef("garnet", "红米 Note 13 Pro 4G", "5.10.236-android12-9", "ADB + preload.so 临时 Root（su: DOSTVER1.5，重启失效）", "Android 13", "garnet-t-oss"),
+        XiaomiKernelRef("houji", "小米 15 / 15 Pro", "6.6.x (骁龙 8 Elite)", "KSU + LSP / 6.6 链载荷", "Android 15", ""),
+        XiaomiKernelRef("eagle", "小米 14 / 14 Pro", "6.6.x (骁龙 8 Gen 3)", "6.6 链载荷", "Android 14/15", ""),
+        XiaomiKernelRef("fuxi", "小米 13 / 13 Pro", "6.1.x / 5.15.x", "6.1 / 5.15 链载荷", "Android 13", "fuxi-t-oss"),
+        XiaomiKernelRef("ishtar", "小米 13 Ultra", "6.1.x / 5.15.x", "6.1 / 5.15 链载荷", "Android 13", "ishtar-t-oss"),
+        XiaomiKernelRef("cas", "小米 10 Ultra", "4.19 / 4.14 (sm8250)", "自编译 KernelSU 内核", "Android 11", ""),
+        // —— 红米 K 系列（MiCode 官方分支）——
+        XiaomiKernelRef("manet", "红米 K70 Pro", "6.6.x (骁龙 8 Gen 3)", "6.6 链载荷", "Android 14", "bsp-manet-u-oss"),
+        XiaomiKernelRef("alioth", "红米 K40 / 小米 10S", "4.19 / 5.10 (骁龙 870)", "4.19 / 5.10 链载荷", "Android 11", "alioth-r-oss"),
+        XiaomiKernelRef("davinci", "红米 K20", "4.14 / 4.19 (骁龙 730)", "4.14 / 4.19 链载荷", "Android 9", "davinci-p-oss"),
+        XiaomiKernelRef("cepheus", "红米 K20 Pro / 小米 9", "4.9 / 4.14 (骁龙 855)", "4.9 / 4.14 链载荷", "Android 9/10", "cepheus-q-oss"),
+        // —— 红米 Note / POCO（MiCode 官方分支）——
+        XiaomiKernelRef("sweet", "红米 Note 10 Pro", "4.19 (骁龙 732G)", "4.19 链载荷", "Android 11", "sweet-r-oss"),
+        XiaomiKernelRef("violet", "红米 Note 7 Pro", "4.4 / 4.19 (骁龙 675)", "4.4 / 4.19 链载荷", "Android 9/10", "violet-q-oss"),
+        XiaomiKernelRef("lancelot", "红米 10X 4G / 红米 9 / POCO M2", "4.9 / 4.14 (MTK)", "MTK 老内核，多为 4.x 链", "Android 10", "lancelot-q-oss"),
+        XiaomiKernelRef("cactus", "红米 6 / 6A", "4.4 / 4.9 (MTK)", "老机型，多为 4.x 链", "Android 8/9", "cactus-o-oss"),
+        XiaomiKernelRef("frost", "POCO C40", "4.19 (紫光展锐 JR510)", "老机型，多为 4.x 链", "Android 11", "frost-r-oss"),
+        // —— 小米数字 / MIX（MiCode 官方分支）——
+        XiaomiKernelRef("venus", "小米 11", "4.19 / 5.4 (骁龙 888)", "4.19 / 5.4 链载荷", "Android 11", "venus-r-oss"),
+        XiaomiKernelRef("lisa", "小米 11 青春版", "4.19 / 5.4 (骁龙 780G)", "4.19 / 5.4 链载荷", "Android 11", "lisa-r-oss"),
+        XiaomiKernelRef("daumier", "小米 12 Pro", "5.10 (天玑 9000)", "5.10 链载荷", "Android 12", "daumier-s-oss"),
+        XiaomiKernelRef("perseus", "小米 MIX 3", "4.9 (骁龙 845)", "4.9 链载荷", "Android 9", "perseus-p-oss"),
+        XiaomiKernelRef("nitrogen", "小米 MAX3 / Note 3", "4.4 / 4.9 (骁龙 660)", "老机型，多为 4.x 链", "Android 8/9/10", "nitrogen-q-oss")
     )
 
     /** 是否为小米 / 红米 / POCO 设备（按厂商、品牌、型号、产品名判断） */
@@ -319,20 +357,26 @@ object RootTools {
         return tokens.contains("xiaomi") || tokens.contains("redmi") || tokens.contains("poco") || tokens.contains("miui") || tokens.contains("hyperos")
     }
 
-    /** 当前设备命中的小米内核参考（按内核数字前缀 / 机型代号匹配） */
+    /** 当前设备命中的小米内核参考（机型代号优先，其次内核数字前缀） */
     fun matchXiaomiRefs(f: Fingerprint): List<XiaomiKernelRef> {
         if (!isXiaomi(f)) return emptyList()
         val k = f.kernel.lowercase()
         val dev = listOf(f.model, f.device, f.product).joinToString(" ").lowercase()
+        // 1) 机型代号精确命中优先（代号通常是 device/product，如 garnet / manet / alioth）
+        val byCode = XIAOMI_KERNELS.filter { ref ->
+            dev.contains(ref.codename.lowercase()) || ref.model.split("/").any { part ->
+                val p = part.trim().lowercase()
+                p.length >= 4 && dev.contains(p)
+            }
+        }
+        if (byCode.isNotEmpty()) return byCode
+        // 2) 代号未命中时按内核主分支匹配；同分支机型较多时最多给出 4 个参考
         return XIAOMI_KERNELS.filter { ref ->
-            // 从参考串里提取内核数字（如 "6.6.x"、"5.10.236-android12-9"、"4.19 / 4.14"）
-            val kernelHit = Regex("\\d+\\.\\d+(?:\\.\\d+)?").findAll(ref.kernel).any { m ->
+            Regex("\\d+\\.\\d+(?:\\.\\d+)?").findAll(ref.kernel).any { m ->
                 val p = m.value
                 k == p || k.startsWith("$p.") || k.startsWith("$p-")
             }
-            val codeHit = dev.contains(ref.codename.lowercase()) || dev.contains(ref.model.lowercase())
-            kernelHit || codeHit
-        }
+        }.take(4)
     }
 
     /** 机型别名（全部小写） */

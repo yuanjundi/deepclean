@@ -75,6 +75,9 @@ class RootManagerActivity : AppCompatActivity() {
             }
         }
         b.btnClearPayload.setOnClickListener { confirmClearPayloads() }
+        b.btnXiaomiModels.setOnClickListener { showXiaomiModels() }
+        b.btnKernelSource.setOnClickListener { openUrl(RootTools.KERNEL_SOURCE_HOME) }
+        b.btnFirmware.setOnClickListener { openUrl(RootTools.FIRMWARE_DOWNLOAD_URL) }
 
         pm.addListener(listener)
         refreshUi()
@@ -201,6 +204,23 @@ class RootManagerActivity : AppCompatActivity() {
         }
         b.tvPayloadStatus.text = try { PayloadStore.summary(this) } catch (_: Throwable) { "载荷状态读取失败" }
         b.btnClearPayload.visibility = if (payloads.isNotEmpty() || java.io.File(filesDir, "payloads").exists()) View.VISIBLE else View.GONE
+
+        // 红米 / 小米机型参考摘要
+        val xiaomiRefs = RootTools.matchXiaomiRefs(f)
+        b.tvXiaomiSummary.text = buildString {
+            append("共 ").append(RootTools.XIAOMI_KERNELS.size).append(" 个内置机型；官方内核源码与固件入口见下方按钮。\n")
+            if (RootTools.isXiaomi(f)) {
+                if (xiaomiRefs.isNotEmpty()) {
+                    append("当前设备命中 ").append(xiaomiRefs.size).append(" 个参考：")
+                    append(xiaomiRefs.joinToString("、") { it.model }).append("\n")
+                } else {
+                    append("当前为小米/红米设备，但未命中内置机型参考（内核 ").append(f.kernel.ifBlank { "?" }).append("）\n")
+                }
+            } else {
+                append("当前非小米/红米设备（").append(f.manufacturer.ifBlank { "?" }).append("）。\n")
+            }
+            append("内核链：").append(chain?.let { "$it 链" } ?: "未命中")
+        }
 
         // 模块状态异步查（仅 uid 0 才能读 /data/adb/modules）
         if (!pm.isRoot) {
@@ -371,6 +391,33 @@ class RootManagerActivity : AppCompatActivity() {
             return
         }
         if (!pm.openApp(m.pkg)) Toast.makeText(this, "无法打开 ${m.label}", Toast.LENGTH_SHORT).show()
+    }
+
+    /** 列出内置的红米 / 小米机型内核参考（点单项打开对应官方内核源码分支） */
+    private fun showXiaomiModels() {
+        val refs = RootTools.XIAOMI_KERNELS
+        val items = refs.map { r ->
+            "${r.model}\n  代号 ${r.codename} · ${r.android} · 内核 ${r.kernel}\n  ${r.scheme}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("红米 / 小米机型内核参考（${refs.size}）")
+            .setItems(items) { _, which ->
+                val r = refs[which]
+                if (r.branch.isNotBlank()) openUrl(r.sourceUrl)
+                else Toast.makeText(this, "${r.model} 无公开内核源码分支，固件请点「官方固件」", Toast.LENGTH_SHORT).show()
+            }
+            .setPositiveButton("官方固件下载", { _, _ -> openUrl(RootTools.FIRMWARE_DOWNLOAD_URL) })
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    /** 用系统浏览器打开公开链接（内核源码 / 官方固件页） */
+    private fun openUrl(url: String) {
+        try {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (t: Throwable) {
+            Toast.makeText(this, "无法打开浏览器：${t.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun appendLog(text: String) {

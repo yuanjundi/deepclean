@@ -1,10 +1,10 @@
-# 深度清理（DeepClean）v1.3.3
+# 深度清理（DeepClean）v1.3.4
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.3.3.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷，支持 6.6.118 与小米 6.6/6.1/5.10/4.19 内核） |
+| **App**（`dist/深度清理-v1.3.4.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（参考 奶蛙提权 架构，可导入自备提权载荷，支持 6.6.118 与小米/红米 6.6/6.1/5.10/4.19 内核，内置 20 个机型内核参考 + 官方内核源码/固件入口） |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
@@ -12,9 +12,9 @@
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
 - 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
-- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.3`）
-- 应用包名 `com.deepclean.app`，v1.3.3（versionCode 8），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`24dd2d3d78035da5e7d174a1cb3b4cb82edec0100f99f7bd24f68baf58a4b147`
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.4`）
+- 应用包名 `com.deepclean.app`，v1.3.4（versionCode 9），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`b7d5d5e4de0f935f0dc3c38d89cfba3e1930f262c81b6f2cec93c0cddfe69d04`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -101,7 +101,7 @@
   1. 检测已有 `su` / Root 管理器，已可用直接返回；
   2. 读取设备指纹：内核 release（`uname -r`）、机型（`Build.MODEL / DEVICE / PRODUCT / 厂商+型号`）、系统版本（`Build.DISPLAY` 原文 + 其中的数字版本片段）、Android 版本、ABI、SELinux；
   3. 先试本机 ADB root 通道（`127.0.0.1` 的 adb tcp 端口 / 5555；`ro.debuggable=1` 时用 Shizuku 重启 adbd 为 root），成功即进入 **临时 Root 模式（`PrivMode.TEMP`）**，通过内置 `AdbRootShell` 以 uid 0 执行全部清理能力；
-  4. **提权载荷自动匹配（参考「奶蛙提权」规则）**：内核链 `6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18`（精确链优先）+ 小米/红米常见内核通用链 `6.6`（小米 14/15）、`6.1`（小米 13 系）、`5.10`（红米 Note 13 Pro 4G garnet `5.10.236`）、`5.15`、`4.19`（小米 10 Ultra cas）、`4.14`；`6.1.145 / 6.1.172` 链按「机型 + 系统版本」contains 子串匹配（忽略大小写，已支持 `hyperos / miui` 字样），其余链按完整内核 release 匹配；`98260` 动态引擎链（如 6.6.118 的 `oppo-reno17pro-66118`）按精确内核 release 匹配并自动把链目录 `engines/`（`libk66118.so` 等）补入载荷目录；同时写了 `kernel` 与 `models/systemVersions` 时都需命中；命中多个按精确度排序**逐个执行，失败自动换下一个**；小米设备在 Root 管理器页额外显示机型代号 / 内核 / 方案参考（`XIAOMI_KERNELS`：garnet / cas / houji / eagle / fuxi）；公开漏洞参考表已收录 **CVE-2026-98260（POSIX CPU timer UAF，6.6.118）**；
+  4. **提权载荷自动匹配（参考「奶蛙提权」规则）**：内核链 `6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18`（精确链优先）+ 小米/红米常见内核通用链 `6.6`（小米 14/15）、`6.1`（小米 13 系）、`5.10`（红米 Note 13 Pro 4G garnet `5.10.236`）、`5.15`、`4.19`（小米 10 Ultra cas）、`4.14`；`6.1.145 / 6.1.172` 链按「机型 + 系统版本」contains 子串匹配（忽略大小写，已支持 `hyperos / miui` 字样），其余链按完整内核 release 匹配；`98260` 动态引擎链（如 6.6.118 的 `oppo-reno17pro-66118`）按精确内核 release 匹配并自动把链目录 `engines/`（`libk66118.so` 等）补入载荷目录；同时写了 `kernel` 与 `models/systemVersions` 时都需命中；命中多个按精确度排序**逐个执行，失败自动换下一个**；小米 / 红米设备在 Root 管理器页额外显示机型代号 / 内核 / 方案参考（`XIAOMI_KERNELS` 内置 20 个机型，数据来自 MiCode 官方内核源码仓库，代号精确命中优先），并提供「查看机型表 / 内核源码 / 官方固件」三个可点击入口（官方 OTA 完整包下载页 `https://www.miui.com/download.html`）——这些入口只用于获取你自己设备的公开固件与内核资料，App 不内置也不自动生成任何漏洞利用载荷；公开漏洞参考表已收录 **CVE-2026-98260（POSIX CPU timer UAF，6.6.118）**；
   5. 每个载荷经 Shizuku shell 推送到 `/data/local/tmp/deepclean-payloads/<链>/<载荷>-<时间>-<随机>`，统一 `chmod 755`，注入 `NAIWA_*` 环境变量（`CHAIN / PAYLOAD_ID / PAYLOAD_NAME / PAYLOAD_DIR / ENTRY / KERNEL / MODEL / BUILD_MODEL / DEVICE / PRODUCT / SYSTEM_VERSION / ANDROID_VERSION / SDK / SELINUX / ROOT_MANAGER_ID / NAME / PACKAGE`，`payload.json` 的 `env` 可覆盖）后后台执行入口（默认 `run.sh`），`payload.log` 实时回传到「执行日志」；
   6. 退出码 `0` 或完成标记（`fake chain complete` / `KSU_STATE READY`）视为载荷成功：`su` 可用则直接获得 Root；若已拉起 KernelSU / SukiSU Nova 则弹窗提示并一键打开管理器授权；超时 300 秒不强杀进程（避免 parked 进程异常，需重启清理）；
   7. 兜底：仍支持 `/data/adb/deepclean/exploits/<CVE>/payload` 通用漏洞目录（按公开漏洞参考表逐个校验 `su`）。
@@ -233,6 +233,10 @@ JS 通过 `ksu.exec(cmd, "{}", callbackName)` 调用 `deepclean.sh`；检测不�
 |---|---|---|
 | ![](docs/shots/74_xiaomi_chain_match.png) | ![](docs/shots/76_xiaomi_matched.png) | ![](docs/shots/77_xiaomi_run_log.png) |
 
+| 红米/小米机型参考卡（20 机型 + 三个官方入口） | 机型表弹窗（型号/代号/Android/内核/方案） |
+|---|---|
+| ![](docs/shots/78_xiaomi_models_card.png) | ![](docs/shots/79_xiaomi_models_dialog.png) |
+
 （v1.0 的暗色主题、权限页、Shizuku 授权弹窗等截图同样保留在 `docs/shots/`）
 
 ---
@@ -323,12 +327,21 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 | 自动获取临时 Root：载荷 A 退出码 1 →「自动换下一个候选」→ 载荷 B `fake chain complete` → 判成功；无 su/KernelSU 时如实提示先安装后授权 | ✅ 截图 77 |
 | 小米设备识别（`isXiaomi` + `XIAOMI_KERNELS` + hyperos/miui 版本来源） | ✅ 代码与逻辑验证；真机小米设备显示待验证 |
 
+### 7.5.2 v1.3.4 红米机型内置 + 官方 OTA 入口实测（Debug）
+| 项目 | 结果 |
+|---|---|
+| 机型表扩充到 20 个（MiCode 官方内核源码仓库 275 分支中提取代号 + Android 版本 + 内核基线）；`tools/test_xiaomi_kernel.py` 增加 K70 Pro / K40 / Note 10 Pro / 小米 12 Pro 断言 | ✅ 12/12 通过，代号精确命中优先、内核链映射、精确链优先、非小米不误报 |
+| Root 管理器页机型参考卡：显示「共 20 个内置机型」，模拟器（伪装 HUAWEI）如实显示「当前非小米/红米设备」，内核链 6.1 链 | ✅ 截图 78 |
+| 「查看机型表」弹窗：20 个机型的型号/代号/Android/内核/方案，底部「官方固件下载」 | ✅ 截图 79 |
+| 「官方固件」按钮调起系统浏览器（ChromeTabbedActivity），指向 MIUI 官方固件下载页 | ✅ 实机验证 |
+| 合规边界：官方 OTA/内核源码入口仅作导航，App 不内置也不自动生成漏洞利用载荷，载荷仍由用户自备导入 | ✅ 代码核对 |
+
 ### 7.6 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
 - 6.6.118 真机（如 OPPO Reno17 Pro，内核 `6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k`）上 `libk66118.so` 的实际提权成功率与 LKO 加载需在真机验证；非该精确 release 的 6.6.118 机型需要对应的动态 profile / 载荷。
 - 真机「杂鱼面具（SukiSU Ultra）」授权弹窗与 `su` 实际路径（`/data/adb/ksu/bin/su`）需在你的手机上验证：更新到 v1.3.1 后点「授权 Root」并在杂鱼面具弹窗里允许本应用。
 - 真实设备上的「内部 Root 获取」：MuMu 模拟器为 user build、内核 6.1.90（v1.3.3 起落在新加入的 `6.1` 通用链）且没有 KernelSU/可加载 LKO 环境，因此仅验证了编排、匹配、推送、执行、日志、失败自动换下一个的完整链路；真机 vivo / iQOO（6.1.145 / 6.6.127 / 6.12 / 6.18）与小米 / 红米（6.6 / 6.1 / 5.10 garnet / 4.19 cas）上载荷本身能否成功取决于内核补丁、SELinux 与是否安装 KernelSU / SukiSU（杂鱼面具）。
-- 小米真机识别与提权：garnet 的 `5.10.236-android12-9`（ADB preload.so / DOSTVER1.5）、小米 15 的 KSU+LSP、小米 10 Ultra cas 的 4.19 内核均来自公开项目资料与平台常见分支，机型代号 / 内核 / 方案参考表（`XIAOMI_KERNELS`）仅作提示；实际命中与成功率需在你的小米真机上导入对应载荷后验证。
+- 小米 / 红米真机识别与提权：20 个机型的内核参考来自 MiCode 官方内核源码仓库分支与公开项目资料（garnet 的 `5.10.236-android12-9` ADB preload.so / DOSTVER1.5、小米 15 的 KSU+LSP、小米 10 Ultra cas 的 4.19 等），机型代号 / 内核 / 方案参考表（`XIAOMI_KERNELS`）与官方 OTA 入口仅作提示与导航；实际命中与成功率需在你的真机上导入对应载荷后验证。App 不会自动下载 OTA 或从中生成载荷。
 - 参考 App 的「解析偏移」：6.12 / 6.6.127 部分内核需要从 boot.img / OTA 解析生成 `profile.txt`、`gates.env`、`syms`；本 App 暂未内置解析器，可先用参考 App 解析后把对应文件放进导入的载荷目录（或等待后续版本接入）。
 - 模块在 Magisk / KernelSU / APatch 管理器中的**实际刷入、重启生效、`action.sh` 按钮、WebUI 渲染**：无 Root 环境，未实机验证（脚本与安装器逻辑按三者规范编写，`update-binary` 走 Magisk 模板，`customize.sh` 同时被三种安装器 source）。
 - GitHub 自动更新已完成端到端实测（见 7.1）；vivo/OriginOS 真机上 Shizuku 的 `pm trim-caches` 行为待确认。
@@ -340,7 +353,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 
 - 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
 - Releases：
-  - `v1.3.3`（latest）：`DeepClean-v1.3.3.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.4`（latest）：`DeepClean-v1.3.4.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.3`：`DeepClean-v1.3.3.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.2`：`DeepClean-v1.3.2.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.1`：`DeepClean-v1.3.1.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.0`：`DeepClean-v1.3.0.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
