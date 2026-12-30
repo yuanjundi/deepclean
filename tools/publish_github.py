@@ -56,6 +56,25 @@ def api(token, method, url, data=None, ctype="application/json", raw=None, timeo
             return e.code, txt
 
 
+def module_version():
+    p = os.path.join(ROOT, "module", "module.prop")
+    if os.path.isfile(p):
+        for ln in open(p, encoding="utf-8"):
+            if ln.startswith("version="):
+                return ln.strip().split("=", 1)[1].lstrip("v")
+    return "0.0.0"
+
+
+def asset_name(path, tag):
+    """GitHub 附件名只接受 ASCII，中文名会被剥掉只剩符号；统一改成 ASCII 规范名。"""
+    base = os.path.basename(path)
+    if base.lower().endswith(".apk"):
+        return "DeepClean-%s.apk" % tag
+    if base.lower().endswith(".zip"):
+        return "DeepClean-RootModule-v%s.zip" % module_version()
+    return base
+
+
 def changelog_for(tag):
     ver = tag.lstrip("v")
     p = os.path.join(ROOT, "CHANGELOG.md")
@@ -191,15 +210,15 @@ def main():
         rel_id = rel["id"]
         print("Release 已创建：", rel.get("html_url"))
 
-    # 已存在的同名附件先删掉
+    # 已存在的同名附件先删掉（GitHub 只接受 ASCII 附件名，统一用 asset_name 规范化）
     code, old = api(token, "GET", "%s/repos/%s/%s/releases/%s/assets" % (API, OWNER, REPO, rel_id))
     if code == 200 and isinstance(old, list):
         for a in old:
-            if os.path.basename(a.get("name", "")) in [os.path.basename(x) for x in assets]:
-                api(token, "DELETE", "%s/repos/%s/%s/releases/assets/%s" % (API, OWNER, REPO, a["id"]))
+            api(token, "DELETE", "%s/repos/%s/%s/releases/assets/%s" % (API, OWNER, REPO, a["id"]))
+            print("删除旧附件：", a.get("name"))
 
     for path in assets:
-        name = os.path.basename(path)
+        name = asset_name(path, tag)
         ctype = "application/vnd.android.package-archive" if name.endswith(".apk") else "application/zip"
         q = urllib.parse.urlencode({"name": name})
         url = "https://uploads.github.com/repos/%s/%s/releases/%s/assets?%s" % (OWNER, REPO, rel_id, q)
