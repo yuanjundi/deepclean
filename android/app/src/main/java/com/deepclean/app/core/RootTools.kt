@@ -103,8 +103,16 @@ object RootTools {
     /** payload 约定目录（用户自备 exploit 可执行文件或脚本） */
     const val EXPLOIT_DIR = "/data/adb/deepclean/exploits"
 
-    /** 与参考实现一致的链（内核前缀），并支持 6.6.118（如 ColorOS 17 的 6.6.118 内核） */
-    val CHAINS = listOf("6.1.145", "6.1.172", "6.6.118", "6.6.127", "6.12", "6.18", "5.10", "5.15", "5")
+    /**
+     * 与参考实现一致的链（内核前缀），并扩展小米 / 红米常见内核：
+     * - 精确链：6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18（优先级最高）
+     * - 小米通用链：6.6（小米 14/15 骁龙 8 Gen3/Elite）、6.1（小米 13 系 / 部分红米）、
+     *              5.10（红米 Note 13 Pro 4G garnet = 5.10.236）、5.15、4.19（小米 10 Ultra cas 等老机型）
+     */
+    val CHAINS = listOf(
+        "6.1.145", "6.1.172", "6.6.118", "6.6.127", "6.12", "6.18",
+        "6.6", "6.1", "5.10", "5.15", "5", "4.19", "4.14"
+    )
 
     /** 载荷暂存根目录（设备侧） */
     const val REMOTE_ROOT = "/data/local/tmp/deepclean-payloads"
@@ -120,7 +128,7 @@ object RootTools {
         ExploitEntry("CVE-2024-1086", "nf_tables UAF", "netfilter nf_tables 释放后重用（需开启非特权 user namespace）", "5.14", "6.6"),
         ExploitEntry("CVE-2023-3269", "StackRot", "mmap 栈扩展导致的 maple tree UAF", "6.1", "6.4"),
         ExploitEntry("CVE-2023-0386", "OverlayFS 提权", "overlayfs copy_up 未校验 setuid，可写入/执行提权文件", "5.11", "6.1"),
-        ExploitEntry("CVE-2022-0847", "Dirty Pipe", "管道标志未初始化，可覆盖只读文件页缓存（Android 12/13 的 5.10/5.15 内核常见）", "5.8", "5.16"),
+        ExploitEntry("CVE-2022-0847", "Dirty Pipe", "管道标志未初始化，可覆盖只读文件页缓存（小米/红米 HyperOS 的 5.10/5.15 内核常见，如红米 Note 13 Pro 4G garnet 的 5.10.236）", "5.8", "5.16"),
         ExploitEntry("CVE-2022-2588", "cls_route UAF", "net/sched cls_route 过滤器释放后重用", "4.14", "5.19"),
         ExploitEntry("CVE-2021-4154", "cgroup release_agent", "cgroup v1 释放后重用导致任意文件写", "4.14", "5.15"),
         ExploitEntry("CVE-2021-0920", "unix socket GC UAF", "unix_scm_to_skb 垃圾回收竞争，可提权", "3.4", "5.10"),
@@ -269,7 +277,7 @@ object RootTools {
         )
     }
 
-    /** 内核前缀 → 载荷链目录名（与参考实现 README 的链规则一致，额外支持 6.6.118） */
+    /** 内核前缀 → 载荷链目录名（精确链优先，再落到小米 / 通用链） */
     fun chainForKernel(release: String): String? {
         val r = release.trim()
         return when {
@@ -279,10 +287,51 @@ object RootTools {
             r.startsWith("6.6.127") -> "6.6.127"
             r.startsWith("6.12.") -> "6.12"
             r.startsWith("6.18") -> "6.18"
-            r.startsWith("5.10") -> "5.10"
+            r.startsWith("6.6.") -> "6.6"    // 小米 14/15 等 6.6.x 通用链
+            r.startsWith("6.1.") -> "6.1"    // 小米 13 系 / 部分红米 6.1.x 通用链
+            r.startsWith("5.10") -> "5.10"   // 红米 Note 13 Pro 4G garnet（5.10.236）
             r.startsWith("5.15") -> "5.15"
             r.startsWith("5.") -> "5"
+            r.startsWith("4.19") -> "4.19"   // 小米 10 Ultra cas 等老机型
+            r.startsWith("4.14") -> "4.14"
             else -> null
+        }
+    }
+
+    /**
+     * 小米 / 红米已知内核参考（型号代号 + 内核 release + 常见方案）。仅作识别与提示，不含任何利用代码。
+     * 数据来源：公开 root 工具项目（如 garnet 5.10.236 的 ADB preload.so 临时 root、小米 15 的 KSU+LSP、
+     * 小米 10 Ultra cas 的自编译 KernelSU）以及高通平台常见内核分支；实际以支持设备 uname -r 为准。
+     */
+    data class XiaomiKernelRef(val codename: String, val model: String, val kernel: String, val scheme: String)
+
+    val XIAOMI_KERNELS: List<XiaomiKernelRef> = listOf(
+        XiaomiKernelRef("garnet", "红米 Note 13 Pro 4G", "5.10.236-android12-9", "ADB + preload.so 临时 Root（su: DOSTVER1.5，重启失效）"),
+        XiaomiKernelRef("cas", "小米 10 Ultra", "4.19 / 4.14 (sm8250)", "自编译 KernelSU 内核"),
+        XiaomiKernelRef("houji", "小米 15 / 15 Pro", "6.6.x (骁龙 8 Elite)", "KSU + LSP / 内核载荷（具体内核以实测为准）"),
+        XiaomiKernelRef("eagle", "小米 14 / 14 Pro", "6.6.x (骁龙 8 Gen 3)", "6.6 -generic 链载荷"),
+        XiaomiKernelRef("fuxi", "小米 13 / 13 Pro", "6.1.x / 5.15.x", "6.1 / 5.15 链载荷")
+    )
+
+    /** 是否为小米 / 红米 / POCO 设备（按厂商、品牌、型号、产品名判断） */
+    fun isXiaomi(f: Fingerprint): Boolean {
+        val tokens = listOf(f.manufacturer, f.brand, f.model, f.product, f.device).joinToString(" ").lowercase()
+        return tokens.contains("xiaomi") || tokens.contains("redmi") || tokens.contains("poco") || tokens.contains("miui") || tokens.contains("hyperos")
+    }
+
+    /** 当前设备命中的小米内核参考（按内核数字前缀 / 机型代号匹配） */
+    fun matchXiaomiRefs(f: Fingerprint): List<XiaomiKernelRef> {
+        if (!isXiaomi(f)) return emptyList()
+        val k = f.kernel.lowercase()
+        val dev = listOf(f.model, f.device, f.product).joinToString(" ").lowercase()
+        return XIAOMI_KERNELS.filter { ref ->
+            // 从参考串里提取内核数字（如 "6.6.x"、"5.10.236-android12-9"、"4.19 / 4.14"）
+            val kernelHit = Regex("\\d+\\.\\d+(?:\\.\\d+)?").findAll(ref.kernel).any { m ->
+                val p = m.value
+                k == p || k.startsWith("$p.") || k.startsWith("$p-")
+            }
+            val codeHit = dev.contains(ref.codename.lowercase()) || dev.contains(ref.model.lowercase())
+            kernelHit || codeHit
         }
     }
 
@@ -311,6 +360,12 @@ object RootTools {
         if (f.android.isNotBlank()) {
             out.add(f.android)
             out.add("Android ${f.android}")
+        }
+        // 小米 / 红米：把厂商与系统名纳入版本来源，便于载荷的 systemVersions 字段（如 hyperos / miui / xiaomi）匹配
+        val vendorTag = listOf(f.manufacturer, f.brand).joinToString(" ")
+        if (vendorTag.contains("xiaomi", true) || vendorTag.contains("redmi", true) || vendorTag.contains("poco", true)) {
+            out.add("xiaomi")
+            out.add(if (d.contains("OS", true)) "hyperos" else "miui")
         }
         return out.map { it.lowercase() }.filter { it.isNotBlank() }.distinct()
     }
@@ -485,7 +540,12 @@ object RootTools {
         val chain = chainForKernel(f.kernel)
         emit("② 设备指纹：${f.kernel.ifBlank { "未知内核" }} · ${f.model}（${f.device}/${f.product}）· ${f.manufacturer}")
         emit("   系统版本：${f.display.ifBlank { "?" }} · Android ${f.android}（SDK ${f.sdk}）· ${f.abi} · SELinux ${f.selinux.ifBlank { "?" }}")
-        emit("   内核链：" + (chain?.let { "识别为 $it 链" } ?: "未命中参考实现的链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.10 / 5.15 / 5）"))
+        emit("   内核链：" + (chain?.let { "识别为 $it 链" } ?: "未命中参考实现的链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 6.6 / 6.1 / 5.10 / 5.15 / 5 / 4.19 / 4.14）"))
+        if (isXiaomi(f)) {
+            emit("   ⓘ 检测到小米 / 红米 / POCO 设备")
+            val refs = matchXiaomiRefs(f)
+            if (refs.isNotEmpty()) refs.forEach { emit("     · ${it.model}（${it.codename}）内核 ${it.kernel}：${it.scheme}") }
+        }
         if (shizuku == null) {
             emit("   ⚠ 尚未授权 Shizuku（shell 权限）：载荷推送、执行与 ADB 通道需要 Shizuku 才能全自动执行")
         }

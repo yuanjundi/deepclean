@@ -171,7 +171,19 @@ class RootManagerActivity : AppCompatActivity() {
                 append("设备指纹：").append(f.kernel).append(" · ").append(f.model)
                 append("（").append(f.device).append("/").append(f.product).append("）\n")
                 append("系统版本：").append(f.display.ifBlank { "?" }).append(" · Android ").append(f.android).append("\n")
-                append("内核链：").append(chain?.let { "$it 链" } ?: "未命中参考链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 5.x）").append("\n")
+                append("内核链：").append(chain?.let { "$it 链" } ?: "未命中参考链（6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 / 6.6 / 6.1 / 5.10 / 5.15 / 5 / 4.19 / 4.14）").append("\n")
+                if (RootTools.isXiaomi(f)) {
+                    val refs = RootTools.matchXiaomiRefs(f)
+                    append("小米/红米设备：已识别\n")
+                    if (refs.isNotEmpty()) {
+                        refs.forEach { r ->
+                            append("· ").append(r.model).append("（").append(r.codename).append("）").append(r.kernel).append("\n")
+                            append("  方案：").append(r.scheme).append("\n")
+                        }
+                    } else {
+                        append("· 当前内核/机型未命中已知小米参考，按内核链自动匹配载荷\n")
+                    }
+                }
                 if (matchedPayloads.isNotEmpty()) {
                     append("提权载荷命中 ").append(matchedPayloads.size).append(" 个（按精确度排序，失败自动换下一个）：\n")
                     matchedPayloads.forEachIndexed { i, p ->
