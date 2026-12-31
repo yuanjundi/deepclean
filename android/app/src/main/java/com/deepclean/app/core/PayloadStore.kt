@@ -34,11 +34,12 @@ data class PayloadDesc(
 /**
  * 提权载荷仓库。
  *
- * 应用本身**不内置**任何内核漏洞利用代码；只提供与参考实现一致的编排框架。
- * 用户可通过「导入提权载荷」选择一个 APK 或 zip（例如 奶蛙提权 APK / 自备载荷包），
- * 应用仅提取其中的 assets/payloads 与 assets/cve99490、assets/cve99491、assets/ic_timer
- * 到自己的私有目录 filesDir/payloads，之后由「自动获取临时 Root」
- * 按当前设备内核 / 机型 / 系统版本自动匹配并逐个尝试。
+ * App 已内置 20 个提权载荷（assets/payloads 下的 6.1.145×15、6.6.127、6.12、6.18、98260×2）
+ * 与公共组件（assets/cve99490、cve99491、ic_timer），启动时由 installBuiltin 展开到私有目录
+ * filesDir/payloads（保留 <链>/<载荷>/ 层级，只补缺不覆盖用户导入的载荷）。
+ * 用户也可通过「导入提权载荷」选择一个 APK 或 zip（奶蛙提权 APK / 自备载荷包）导入；
+ * 之后由「自动获取临时 Root」按当前设备内核 / 机型 / 系统版本自动匹配并逐个尝试
+ * （boot 镜像解析选用的载荷通过 BootProfileStore 优先）。
  */
 object PayloadStore {
 
@@ -148,6 +149,68 @@ object PayloadStore {
         }
     }
 
+    /** assets 里内置载荷的根路径（相对 assets） */
+    private const val BUILTIN_ASSET_ROOT = "payloads"
+
+    /**
+     * 把 APK 内 assets 下的内置载荷展开到应用私有目录（首次或版本升级时）。
+     * 只补缺、不覆盖用户导入的同名文件，避免覆盖用户自备载荷。
+     */
+    fun installBuiltin(ctx: Context): Int {
+        val root = rootDir(ctx)
+        val counter = intArrayOf(0)
+        try {
+            // 清理旧版压平展开的错误残留（直接位于 payloads/ 下、含 payload.json 的目录）
+            root.listFiles()?.forEach { f ->
+                if (f.isDirectory && File(f, "payload.json").isFile) {
+                    try { f.deleteRecursively() } catch (_: Throwable) {}
+                }
+            }
+            val top = ctx.assets.list(BUILTIN_ASSET_ROOT) ?: return 0
+            // 保留链目录层级：payloads/<链>/<载荷>/...
+            for (chain in top) {
+                val chainDir = File(root, chain)
+                val sub = ctx.assets.list("$BUILTIN_ASSET_ROOT/$chain") ?: emptyArray()
+                if (sub.isEmpty()) continue // 跳过文件条目
+                copyAssetTree(ctx, "$BUILTIN_ASSET_ROOT/$chain", chainDir, counter, stopAtPayloadJson = true)
+            }
+            // 公共组件（cve99490 / cve99491 / ic_timer）：整目录补缺到 payloads/ 下
+            for (comp in listOf("cve99490", "cve99491", "ic_timer")) {
+                copyAssetTree(ctx, comp, File(root, comp), counter, stopAtPayloadJson = false)
+            }
+        } catch (_: Throwable) {
+        }
+        return counter[0]
+    }
+
+    /** 递归复制 assets 子目录；stopAtPayloadJson=true 时遇到含 payload.json 的目录则整目录落地并停止递归 */
+    private fun copyAssetTree(ctx: Context, assetPath: String, targetDir: File, counter: IntArray, stopAtPayloadJson: Boolean) {
+        val children = ctx.assets.list(assetPath) ?: return
+        targetDir.mkdirs()
+        if (stopAtPayloadJson && children.any { it == "payload.json" }) {
+            for (name in children) copyAssetFile(ctx, "$assetPath/$name", File(targetDir, name), counter)
+            return
+        }
+        for (name in children) {
+            val child = "$assetPath/$name"
+            val sub = ctx.assets.list(child)
+            if (sub != null && sub.isNotEmpty()) {
+                copyAssetTree(ctx, child, File(targetDir, name), counter, stopAtPayloadJson)
+            } else {
+                copyAssetFile(ctx, child, File(targetDir, name), counter)
+            }
+        }
+    }
+
+    private fun copyAssetFile(ctx: Context, assetPath: String, out: File, counter: IntArray) {
+        if (out.exists() && out.length() > 0) return
+        try {
+            ctx.assets.open(assetPath).use { ins -> FileOutputStream(out).use { os -> ins.copyTo(os) } }
+            counter[0]++
+        } catch (_: Throwable) {
+        }
+    }
+
     /** 扫描私有目录里的所有 payload.json */
     fun load(ctx: Context): List<PayloadDesc> {
         val root = File(ctx.filesDir, "payloads")
@@ -232,7 +295,7 @@ object PayloadStore {
         val chains = list.groupingBy { it.chain }.eachCount().entries.sortedBy { it.key }
             .joinToString("、") { "${it.key}×${it.value}" }
         val comp = listOf("cve99490", "cve99491", "ic_timer").filter { File(File(ctx.filesDir, "payloads"), it).isDirectory }
-        return "已导入 ${list.size} 个提权载荷（$chains）" +
+        return "内置 + 已导入共 ${list.size} 个提权载荷（$chains）" +
                 if (comp.isNotEmpty()) " · 公共组件：${comp.joinToString("/")}" else ""
     }
 

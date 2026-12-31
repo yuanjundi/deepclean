@@ -1,0 +1,7 @@
+{
+  "name": "CVE-2026-143204 · iQOO 16 (V2606A/PD2606 · 6.18.21)",
+  "entry": "run.sh",
+  "kernels": [
+    "6.18.21-android17-5-g9e335051de51-abogki585429938-4k"
+  ]
+}

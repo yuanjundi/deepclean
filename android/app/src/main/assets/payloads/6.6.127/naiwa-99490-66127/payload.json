@@ -1,0 +1,13 @@
+{
+  "name": "6.6.127 · CVE-2026-99490（6 内核通用）",
+  "entry": "run.sh",
+  "kernels": [
+    "6.6.127-android15-8-g24b70dd1cb81-abogki543627741-4k",
+    "6.6.127-android15-8-g24b70dd1cb81-abogki543702391-4k",
+    "6.6.127-android15-8-g3b723d0e8507-abogki558077879-4k",
+    "6.6.127-android15-8-gd489d4ad2a70-abogki567717946-4k",
+    "6.6.127-android15-8-gd489d4ad2a70-abogki573773666-4k",
+    "6.6.127-android15-8-g817ec2b044e8-abogki585406832-4k",
+    "6.6.127-android15-8-g74f250df7ca1-abogki587457014-4k"
+  ]
+}

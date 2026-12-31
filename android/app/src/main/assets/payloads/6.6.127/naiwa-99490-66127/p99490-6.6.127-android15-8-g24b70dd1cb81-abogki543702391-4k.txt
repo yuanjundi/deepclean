@@ -1,0 +1,16 @@
+release=6.6.127-android15-8-g24b70dd1cb81-abogki543702391-4k
+hid_sites=0xffffffc080c2bdf4,0xffffffc080c2bdf4
+wacom_sites=0xffffffc080c6d348
+data_sites=0xffffffc080c6f52c,0xffffffc080c6f52c
+uhid_hid_driver=0xffffffc08130ab70
+uhid_hid_start=0xffffffc080c360c4
+skb_site=0xffffffc080d86b88
+hid_open_report=0xffffffc080c2849c
+wacom_hid_str=0xffffffc0816643fe
+uhid_raw_request=0xffffffc080c362ac
+selinux_state=0xffffffc08239a170
+wacom_udev_list_lock=0xffffffc0822bbc68
+cred_site_low21=0xe5754
+worker_link=0xffffffc080c368b8
+wacom_driver=0xffffffc0822bb870
+selinux_avc=0xffffffc082398950

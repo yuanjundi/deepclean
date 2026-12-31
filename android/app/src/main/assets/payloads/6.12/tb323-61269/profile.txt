@@ -1,0 +1,16 @@
+release=6.12.69-android16-6-gb133545a642b-ab15507861-4k
+hid_sites=0xffffffc080ef625c,0xffffffc080ef6338
+wacom_sites=0xffffffc080f43198
+data_sites=0xffffffc080f453b4,0xffffffc080f453b4
+uhid_hid_driver=0xffffffc0814a6a90
+uhid_hid_start=0xffffffc080f080f0
+skb_site=0xffffffc08012dd2c
+hid_open_report=0xffffffc080ef27cc
+wacom_hid_str=0xffffffc08191cdcc
+uhid_raw_request=0xffffffc080f08308
+selinux_state=0xffffffc082887890
+wacom_udev_list_lock=0xffffffc08275e810
+cred_site_low21=0xff430
+worker_link=0xffffffc080f08ac0
+wacom_driver=0xffffffc08275e6a0
+selinux_avc=0xffffffc082886070

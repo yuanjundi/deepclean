@@ -1,0 +1,5 @@
+{
+  "name": "CVE-2026-98260 · OPPO Reno17 Pro（ColorOS 17 · 6.6.118）",
+  "entry": "run.sh",
+  "kernels": ["6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k"]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "DPD2437 · 16.1.10.8 · 6.1.145",
+  "entry": "run.sh",
+  "chain": "6.1.145",
+  "models": [
+    "DPD2437"
+  ],
+  "systemVersions": [
+    "16.1.10.8"
+  ]
+}

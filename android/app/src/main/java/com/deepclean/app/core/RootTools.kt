@@ -62,8 +62,10 @@ data class Fingerprint(
  *      若已拉起 KernelSU 管理器则提示前往授权；失败自动换下一个候选，直到成功或全部失败
  *   ⑦ 兜底：老的 `/data/adb/deepclean/exploits/<CVE>/payload` 约定目录仍会按公开漏洞参考表依次尝试
  *
- * ⚠️ 合规边界：App **不内置任何内核漏洞利用代码**；载荷由用户通过「导入提权载荷」从自备 APK/zip
- *    （如 奶蛙提权 APK）导入到应用私有目录，是否可用取决于具体内核补丁与厂商配置。
+ * ⚠️ 载荷来源：App 已内置 20 个提权载荷（来自公开参考实现 / 奶蛙提权 APK 资产：6.1.145×15、
+ *    6.6.127、6.12、6.18、98260×2）与 cve99490 / cve99491 / ic_timer 公共组件，启动时展开到私有目录；
+ *    同时支持「导入提权载荷」自备 APK/zip 与「导入 boot 镜像解析」自动选配（BootImageParser / BootProfileStore）。
+ *    是否可用取决于具体内核补丁与厂商配置。
  */
 object RootTools {
 
@@ -465,12 +467,13 @@ object RootTools {
     }
 
     /** 按精确度排序的匹配载荷列表（链匹配优先，其次 kernel 精确，其次机型+系统版本约束多的） */
-    fun matchPayloads(descs: List<PayloadDesc>, f: Fingerprint): List<PayloadDesc> {
+    fun matchPayloads(descs: List<PayloadDesc>, f: Fingerprint, selectedId: String = ""): List<PayloadDesc> {
         val chain = chainForKernel(f.kernel)
         val scored = ArrayList<Pair<PayloadDesc, Int>>()
         for (d in descs) {
             if (!payloadMatches(d, f)) continue
             var score = 0
+            if (selectedId.isNotBlank() && d.id == selectedId) score += 100   // boot 解析选用的载荷优先
             if (chain != null && d.chain == chain) score += 8
             if (d.kernels.isNotEmpty()) score += 6
             if (d.models.isNotEmpty()) score += 2
@@ -609,7 +612,7 @@ object RootTools {
                 emit("   当前链 $chain 已有载荷：" + sameChain.joinToString("、") { it.name })
             }
         } else {
-            emit("   提权载荷：已导入 ${allPayloads.size} 个，按设备指纹命中 ${matched.size} 个（按精确度排序，失败自动换下一个）")
+            emit("   提权载荷：共 ${allPayloads.size} 个（内置+导入），按设备指纹命中 ${matched.size} 个（按精确度排序，失败自动换下一个）")
             matched.forEachIndexed { i, p -> emit("     ${i + 1}. [${p.chain}] ${p.name}（${p.id}）") }
         }
 

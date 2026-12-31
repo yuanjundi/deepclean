@@ -6,6 +6,8 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.deepclean.app.core.BootImageParser
+import com.deepclean.app.core.BootProfileStore
 import com.deepclean.app.core.PayloadStore
 import com.deepclean.app.core.PrivMode
 import com.deepclean.app.core.PrivilegeManager
@@ -33,6 +35,11 @@ class RootManagerActivity : AppCompatActivity() {
     /** 选择提权 APK / 载荷 zip 并提取其中的 assets/payloads 到私有目录 */
     private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) doImport(uri)
+    }
+
+    /** 选择 boot.img 做解析前检查并自动选用匹配载荷 */
+    private val bootLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) doParseBoot(uri)
     }
 
     private val listener: () -> Unit = {
@@ -78,6 +85,15 @@ class RootManagerActivity : AppCompatActivity() {
         b.btnXiaomiModels.setOnClickListener { showXiaomiModels() }
         b.btnKernelSource.setOnClickListener { openUrl(RootTools.KERNEL_SOURCE_HOME) }
         b.btnFirmware.setOnClickListener { openUrl(RootTools.FIRMWARE_DOWNLOAD_URL) }
+        b.btnParseBoot.setOnClickListener {
+            if (running) return@setOnClickListener
+            try {
+                bootLauncher.launch(arrayOf("*/*"))
+            } catch (t: Throwable) {
+                Toast.makeText(this, "无法打开文件选择器：${t.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+            }
+        }
+        b.btnRevertBoot.setOnClickListener { revertBootProfile() }
 
         pm.addListener(listener)
         refreshUi()
@@ -165,7 +181,8 @@ class RootManagerActivity : AppCompatActivity() {
         // 漏洞与提权载荷匹配列表
         val matched = RootTools.matchExploits(k)
         val payloads = try { PayloadStore.load(this) } catch (_: Throwable) { emptyList() }
-        val matchedPayloads = RootTools.matchPayloads(payloads, f)
+        val selected = BootProfileStore.effective(this, f.kernel, payloads.map { it.id }.toSet())
+        val matchedPayloads = RootTools.matchPayloads(payloads, f, selected?.payloadId ?: "")
         val chain = RootTools.chainForKernel(f.kernel)
         b.tvVulnList.text = buildString {
             if (f.kernel.isBlank()) {
@@ -203,6 +220,18 @@ class RootManagerActivity : AppCompatActivity() {
             }
         }
         b.tvPayloadStatus.text = try { PayloadStore.summary(this) } catch (_: Throwable) { "载荷状态读取失败" }
+
+        val sel = BootProfileStore.get(this)
+        b.tvBootParseStatus.text = if (sel == null) {
+            "boot 解析：尚未导入。可导入自己设备的 boot.img，先做完整性检查，再自动选用匹配的内置载荷。"
+        } else {
+            buildString {
+                append("boot 解析已选用：").append(sel.payloadId).append("（").append(sel.chain).append(" 链）\n")
+                append("内核 release：").append(sel.release.ifBlank { "?" }).append("\n")
+                append(if (sel.isCustom) "来源：自定义 boot 镜像解析" else "来源：内置载荷匹配")
+                append("\n点「回退通用载荷」可取消并恢复自动匹配。")
+            }
+        }
         b.btnClearPayload.visibility = if (payloads.isNotEmpty() || java.io.File(filesDir, "payloads").exists()) View.VISIBLE else View.GONE
 
         // 红米 / 小米机型参考摘要
@@ -391,6 +420,71 @@ class RootManagerActivity : AppCompatActivity() {
             return
         }
         if (!pm.openApp(m.pkg)) Toast.makeText(this, "无法打开 ${m.label}", Toast.LENGTH_SHORT).show()
+    }
+
+    /** 导入 boot.img：解析前检查 → 自动选用匹配载荷（异步，界面有 busy 遮罩，可等其结束或用回退取消） */
+    private fun doParseBoot(uri: Uri) {
+        if (running) return
+        running = true
+        setButtonsEnabled(false)
+        showBusy("正在检查 boot 镜像…", "校验 magic / 架构 / 压缩格式，提取内核版本")
+        pm.io.execute {
+            val result = try {
+                contentResolver.openInputStream(uri)?.use { BootImageParser.check(it) }
+                    ?: BootImageParser.CheckResult(false, "无法打开所选文件")
+            } catch (t: Throwable) {
+                BootImageParser.CheckResult(false, "读取失败：${t.message ?: t.javaClass.simpleName}")
+            }
+            // 从解析出的内核 release 找匹配的内置载荷（精确 release 优先，其次内核链）
+            val payloads = try { PayloadStore.load(this) } catch (_: Throwable) { emptyList() }
+            val f = RootTools.readFingerprint(if (pm.shizukuState == ShizukuState.AUTHORIZED) ShizukuShell else null)
+            var chosen: Pair<String, String>? = null // payloadId to chain
+            val rel = result.kernelRelease.ifBlank { result.vermagic }
+            if (rel.isNotBlank()) {
+                // 1) payload.json 的 kernels 精确包含该 release
+                chosen = payloads.firstOrNull { p -> p.kernels.any { rel.contains(it) || it.contains(rel) } }
+                    ?.let { it.id to it.chain }
+                // 2) 退而求其次：同内核链的载荷（仅当 release 与设备当前内核一致，避免跨机型误选）
+                if (chosen == null && f.kernel.isNotBlank() && rel.contains(f.kernel.substringBefore('-'))) {
+                    val chain = RootTools.chainForKernel(rel)
+                    chosen = payloads.firstOrNull { p -> p.chain == chain }?.let { it.id to it.chain }
+                }
+            }
+            val finalChosen = chosen
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    running = false
+                    return@runOnUiThread
+                }
+                running = false
+                setButtonsEnabled(true)
+                hideBusy()
+                val checkText = buildString {
+                    append("boot 检查结果：").append(result.summary).append("\n")
+                    result.details.forEach { append("· ").append(it).append("\n") }
+                }
+                b.tvBootParseStatus.text = checkText
+                appendLog("== boot 镜像检查 ==\n$checkText")
+                if (!result.ok) {
+                    Toast.makeText(this, "boot 检查未通过，未选用载荷", Toast.LENGTH_LONG).show()
+                } else if (finalChosen != null) {
+                    BootProfileStore.save(this, rel, finalChosen.first, finalChosen.second, isCustom = true)
+                    refreshUi()
+                    Toast.makeText(this, "已选用载荷 ${finalChosen.first}（${finalChosen.second} 链）", Toast.LENGTH_LONG).show()
+                } else {
+                    BootProfileStore.clear(this)
+                    refreshUi()
+                    Toast.makeText(this, "检查通过，但没有匹配的内置载荷；已转回通用载荷自动匹配", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    /** 取消 boot 解析结果：清除选用，转回通用载荷自动匹配 */
+    private fun revertBootProfile() {
+        BootProfileStore.clear(this)
+        refreshUi()
+        Toast.makeText(this, "已回退通用载荷（按设备指纹自动匹配）", Toast.LENGTH_SHORT).show()
     }
 
     /** 列出内置的红米 / 小米机型内核参考（点单项打开对应官方内核源码分支） */

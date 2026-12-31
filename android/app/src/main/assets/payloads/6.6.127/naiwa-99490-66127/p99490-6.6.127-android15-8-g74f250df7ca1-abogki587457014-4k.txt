@@ -1,0 +1,32 @@
+# CVE-2026-99490 profile for vivo 6.6.127 g74f250df7ca1 kernel (PD2408 / PD2520)
+# 6.6.127-android15-8-g74f250df7ca1-abogki587457014-4k
+# Derived from /tmp/6.6.127/vmlinux.elf (.kernel at 0xffffffc080000000,
+# .symtab), /tmp/6.6.127/kernel.btf, /tmp/6.6.127/kernel.img.
+# All addresses are link-time; the harness adds the 2 MiB-aligned KASLR slide.
+# See profile-derivation.md for per-field evidence.
+#
+# NOTE for the code port:
+#   BTF/disasm show sizeof(hid_device)=0x1f00 (7936, harness still checks 7856)
+#   and sizeof(uhid_device)=0x2430 (9264, harness still checks 9248).
+# 6.6.127 has only ONE hid_device allocation site and only ONE wacom 0x50
+# (wacom_hdev_data) allocation site, so the second slot of hid_sites/data_sites
+# repeats the verified site; see profile-derivation.md.
+
+release=6.6.127-android15-8-g74f250df7ca1-abogki587457014-4k
+hid_sites=0xffffffc080c2c840,0xffffffc080c2c840
+wacom_sites=0xffffffc080c6dec8
+data_sites=0xffffffc080c700ac,0xffffffc080c700ac
+# (Only other 80-byte site seen on the wacom probe path is hidraw_connect's
+#  struct hidraw kzalloc: 0xffffffc080c348cc; not a wacom data site.)
+uhid_hid_driver=0xffffffc08130b230
+uhid_hid_start=0xffffffc080c36b18
+skb_site=0xffffffc080d87b24
+hid_open_report=0xffffffc080c28ea4
+wacom_hid_str=0xffffffc0816654a5
+uhid_raw_request=0xffffffc080c36d00
+selinux_state=0xffffffc08239a170
+wacom_udev_list_lock=0xffffffc0822bbc68
+cred_site_low21=0xe5770
+worker_link=0xffffffc080c3730c
+wacom_driver=0xffffffc0822bb870
+selinux_avc=0xffffffc082398950

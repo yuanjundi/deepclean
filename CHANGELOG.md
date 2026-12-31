@@ -1,5 +1,20 @@
 # 更新日志
 
+## v1.3.5（2026-12-31）
+
+### 新增
+- **内置 20 个提权载荷**（来自参考实现 / 奶蛙提权 3.0.8 的 `assets/payloads`）：`6.1.145×15`、`6.6.127`、`6.12`、`6.18`、`98260×2`，外加公共组件 `cve99490 / cve99491 / ic_timer`。APK 首次启动时由 `PayloadStore.installBuiltin` 展开到私有目录 `filesDir/payloads/<链>/<载荷>/`（只补缺不覆盖用户导入的载荷），APK 体积由 4.7 MB 增至约 23 MB。Root 管理器页不再要求先「导入提权载荷」。
+- **导入 boot 镜像解析**（新按钮「导入 boot 镜像解析」+「回退通用载荷」）：
+  - 解析前检查（`BootImageParser`，纯流式只读，支持 boot header v0–v4）：`ANDROID!` magic、`kernel_size`、`ARM64` magic（内核 0x38 处 `ARM\x64`）、压缩格式（gzip / lz4 / lz4 frame / zstd / raw）、提取内核 release（`Linux version …`，raw 内核会流式扫描整个 kernel 直到查到为止）。
+  - 检查通过 → 按提取出的内核 release 匹配内置载荷（`payload.json` 的 `kernels` 精确匹配，其次同内核链）→ 写入 `BootProfileStore`，`matchPayloads` 对该载荷加权 100 优先选用；
+  - 「回退通用载荷」清除选用记录，恢复按设备指纹自动匹配；检查未通过或没有匹配载荷时自动回退并给出原因。
+- 真机实测（vivo V2520A / PD2520，Android 17，内核 `6.6.127-android15-8-g74f250df7ca1-abogki587457014-4k`）：
+  - 内置载荷自动命中 1 个：`[6.6.127] 6.6.127 · CVE-2026-99490（6 内核通用）（naiwa-99490-66127）`；
+  - 点「自动获取临时 Root」→ Shizuku shell 推送 38 个文件到 `/data/local/tmp/deepclean-payloads/6.6.127/naiwa-99490-66127-*` → race A / race B 均 `reclaim=true` → `FINIT kernelsu_live=true` → `[ksu] handoff OK package=com.sukisu.nova` → `[+] fake chain complete` → App 校验 `su -c id` 为 `uid=0(root) context=u:r:ksu:s0`，界面显示「已获取 Root / Root（SukiSU Nova）」；
+  - 真实 `boot_a.img`（96 MB）导入检查通过（header v4、raw 内核、release 提取正确）→ 自动选用 `naiwa-99490-66127`；「回退通用载荷」恢复未选用状态。
+- 修复：`installBuiltin` 首次展开时把 `<链>/` 目录层级压平（导致 6.6.127/6.12/6.18/98260 的链名为空，`[ ]`），现保留层级并在启动时清理旧的压平目录。
+- 安装 / 调试辅助：`tools/install_vivo.py`（adb install 自动点 vivo「继续安装」）、`tools/keep_awake.py`（插电保持唤醒，可 `--restore`）。
+
 ## v1.3.4（2026-12-30）
 
 ### 新增
