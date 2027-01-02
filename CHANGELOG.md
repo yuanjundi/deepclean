@@ -15,7 +15,7 @@
 - 版本号 `1.3.6` / `versionCode 12`。
 
 ### 实测（MuMu 模拟器 Android 15 / API 35，Debug）
-- 清理遮罩动画在「仅清本应用缓存」过程中实拍成功（`docs/shots/122_kill_gate.png` 为杀后台页、`docs/shots/123_root_mgr_v136.png` 为内置 21 个载荷、`docs/shots/busy_2_crop.png` 为动画卡片裁切）；动画卡片渲染正常、160ms 淡入正常、清理结束正常隐藏。
+- 清理遮罩动画在「仅清本应用缓存」过程中实拍成功（`docs/shots/122_kill_gate.png` 为杀后台页、`docs/shots/123_root_mgr_v136.png` 为内置 21 个载荷、`docs/shots/121_clean_anim_crop.png` 为动画卡片裁切）；动画卡片渲染正常、160ms 淡入正常、清理结束正常隐藏。
 - 「杀后台」页无权限态验证：内存卡片、权限提示卡（去设置权限）、温和清理卡与底部说明布局正常。
 - 提权 shell 命令格式在模拟器 adb root 下验证：`pm list packages -U --user 0`（`package:<pkg> uid:<n>`）、`pm list packages -s`、`ps -A -o PID,RSS,NAME`（含表头跳过、进程名完整）、`cmd package resolve-activity --brief …HOME` 与 `settings get secure default_input_method` 均可正确解析；按该输出模拟筛选逻辑可正确得到后台第三方应用。
 - 内置 21 个载荷在首次启动后展开到 `files/payloads/`：`6.6/naiwa-rodin-43499/{payload.json,run.sh,preload.so}`，设备内 `preload.so` 大小与 MD5 与源文件一致；Root 管理器页显示「内置 + 已导入共 21 个提权载荷（6.1.145×15、6.12×1、6.18×1、6.6×1、6.6.127×1、98260×2）」。

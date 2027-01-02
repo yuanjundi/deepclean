@@ -373,8 +373,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 ### 7.5.4 v1.3.6 清理动画 / 独立杀后台 / 提权应用清单 / rodin 载荷实测（MuMu Android 15 Debug）
 | 项目 | 结果 |
 |---|---|
-| 清理遮罩动画 | ✅ 「仅清本应用缓存」过程中实拍成功：柔和光晕 + 双彗星光环 + 刻度圈 + 四角星 + 轨道粒子，160ms 淡入、结束后自动隐藏（`docs/shots/busy_2_crop.png`） |
-| 首页「杀后台」独立入口 | ✅ 工具箱新增卡片，点击进入 `KillActivity`（`docs/shots/121_main_cardkill.png`） |
+| 清理遮罩动画 | ✅ 「仅清本应用缓存」过程中实拍成功：柔和光晕 + 双彗星光环 + 刻度圈 + 四角星 + 轨道粒子，160ms 淡入、结束后自动隐藏（`docs/shots/121_clean_anim_crop.png`） |
+| 首页「杀后台」独立入口 | ✅ 工具箱新增卡片，点击进入 `KillActivity`（布局见 `docs/shots/122_kill_gate.png`） |
 | 杀后台页面（无权限态） | ✅ 内存卡片 / 权限提示「去设置权限」/ 温和清理卡 / 说明布局正常（`docs/shots/122_kill_gate.png`）；有权限后的列表与 force-stop 流程待真机验证 |
 | 内置载荷 21 个 | ✅ `files/payloads/6.6/naiwa-rodin-43499/{payload.json,run.sh,preload.so}` 首次启动展开成功（preload.so 4,684,176 字节，MD5 `f6fbed0690b3d466d6d975ddd2d0e147` 与源一致），Root 管理器页显示「内置 + 已导入共 21 个提权载荷（6.1.145×15、6.12×1、6.18×1、6.6×1、6.6.127×1、98260×2）」与「内置 21 个机型」（`docs/shots/123_root_mgr_v136.png`） |
 | 提权 shell 命令格式 | ✅ 模拟器 adb root 验证 `pm list packages -U --user 0`、`pm list packages -s --user 0`、`ps -A -o PID,RSS,NAME`、HOME/输入法查询输出均可被 `AppList` / `KillEngine` 正确解析；按输出模拟筛选得到后台第三方应用 |
