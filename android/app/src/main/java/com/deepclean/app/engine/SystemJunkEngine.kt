@@ -18,7 +18,8 @@ enum class JunkKind {
     THUMBS_FIND,      // 全盘 .thumbnails 缩略图目录
     TRASH_FIND,       // 回收站/垃圾桶目录
     SDCARD_LOGS,      // 存储卡顶层/二级目录日志与临时文件
-    EMPTY_DIRS_ALL    // 存储卡全盘空目录（保护目录除外）
+    EMPTY_DIRS_ALL,   // 存储卡全盘空目录（保护目录除外）
+    INSTALL_DUP       // 应用安装重复副本（已安装应用的 APK 副本 + 安装会话暂存）
 }
 
 data class JunkDef(
@@ -191,6 +192,12 @@ object JunkCatalog {
             kind = JunkKind.TRASH_FIND, deepOnly = true, deepOn = false
         ),
         JunkDef(
+            id = "install_dup", title = "应用安装重复副本",
+            desc = "文档/桌面/存储根目录中与已安装应用重复的安装包副本，以及已中断的安装会话暂存（/data/app/vmdl*.tmp，仅 Root）；不删已安装应用本身，Download 里的安装包见「下载目录安装包」；删除前需确认",
+            group = GROUP_STORAGE, risk = JunkRisk.CAREFUL, rootOnly = false, defaultOn = false,
+            kind = JunkKind.INSTALL_DUP, deepOnly = false, deepOn = false
+        ),
+        JunkDef(
             id = "orphan_ext", title = "已卸载应用外部残留",
             desc = "Android/data、Android/obb 中不属于任何已安装（含保留数据）应用的目录；请确认没有想保留的离线资源（深度模式默认勾选）",
             group = GROUP_STORAGE, risk = JunkRisk.CAREFUL, rootOnly = false, defaultOn = false,
@@ -240,6 +247,10 @@ class SystemJunkEngine(private val ctx: Context) {
                     if (pkgSet == null) pkgSet = listPackagesIncludingUninstalled(exec)
                     out.add(scanOrphanExt(exec, def, pkgSet))
                 }
+                def.kind == JunkKind.INSTALL_DUP -> {
+                    val r = try { InstallDup.scan(ctx, pm) } catch (_: Throwable) { InstallDup.Result(emptyList()) }
+                    out.add(JunkEntry(def, r.bytes, r.count, available = true, denied = false))
+                }
             }
         }
         return out
@@ -267,6 +278,7 @@ class SystemJunkEngine(private val ctx: Context) {
                     JunkKind.SDCARD_LOGS -> cleanSdcardLogs(exec)
                     JunkKind.EMPTY_DIRS_ALL -> cleanEmptyDirsAll(exec)
                     JunkKind.ORPHAN_EXT -> cleanOrphanExt(exec)
+                    JunkKind.INSTALL_DUP -> InstallDup.clean(ctx, pm)
                 }
                 if (ok) {
                     freed += e.bytes
@@ -363,7 +375,7 @@ class SystemJunkEngine(private val ctx: Context) {
 
     /** 通用：find 出若干目录（如 .thumbnails / 回收站），逐个 du -sk 统计 */
     private fun scanDirsFind(exec: ShellExecutor, def: JunkDef, expr: String, pruneThumbs: Boolean): JunkEntry {
-        val cmd = "find /sdcard $expr 2>/dev/null | while IFS= read -r d; do k=\$(du -sk \"\$d\" 2>/dev/null | cut -f1); echo \"\${k:-0}\"; done"
+        val cmd = "find /sdcard/ $expr 2>/dev/null | while IFS= read -r d; do k=\$(du -sk \"\$d\" 2>/dev/null | cut -f1); echo \"\${k:-0}\"; done"
         val r = exec.exec(cmd, 40_000)
         var bytes = 0L
         var count = 0
@@ -376,7 +388,7 @@ class SystemJunkEngine(private val ctx: Context) {
     }
 
     private fun scanSdcardLogs(exec: ShellExecutor, def: JunkDef): JunkEntry {
-        val cmd = "find /sdcard ${sdcardLogsExpr()} -exec stat -c '%s' {} + 2>/dev/null"
+        val cmd = "find /sdcard/ ${sdcardLogsExpr()} -exec stat -c '%s' {} + 2>/dev/null"
         val r = exec.exec(cmd, 40_000)
         var bytes = 0L
         var count = 0
@@ -389,7 +401,7 @@ class SystemJunkEngine(private val ctx: Context) {
     }
 
     private fun scanEmptyDirsAll(exec: ShellExecutor, def: JunkDef): JunkEntry {
-        val cmd = "find /sdcard ${emptyDirsAllExpr()} 2>/dev/null | wc -l | tr -d ' '"
+        val cmd = "find /sdcard/ ${emptyDirsAllExpr()} 2>/dev/null | wc -l | tr -d ' '"
         val r = exec.exec(cmd, 40_000)
         val c = r.out.toIntOrNull() ?: 0
         return JunkEntry(def, 0L, c, available = true, denied = false)
@@ -454,17 +466,17 @@ class SystemJunkEngine(private val ctx: Context) {
     }
 
     private fun cleanDirsFind(exec: ShellExecutor, expr: String): Boolean {
-        val cmd = "find /sdcard $expr -prune -exec rm -rf {} + 2>/dev/null"
+        val cmd = "find /sdcard/ $expr -prune -exec rm -rf {} + 2>/dev/null"
         return exec.exec(cmd, 60_000).ok
     }
 
     private fun cleanSdcardLogs(exec: ShellExecutor): Boolean {
-        val cmd = "find /sdcard ${sdcardLogsExpr()} -exec rm -f {} + 2>/dev/null"
+        val cmd = "find /sdcard/ ${sdcardLogsExpr()} -exec rm -f {} + 2>/dev/null"
         return exec.exec(cmd, 60_000).ok
     }
 
     private fun cleanEmptyDirsAll(exec: ShellExecutor): Boolean {
-        val cmd = "find /sdcard ${emptyDirsAllExpr()} -exec rmdir {} + 2>/dev/null"
+        val cmd = "find /sdcard/ ${emptyDirsAllExpr()} -exec rmdir {} + 2>/dev/null"
         return exec.exec(cmd, 60_000).ok
     }
 

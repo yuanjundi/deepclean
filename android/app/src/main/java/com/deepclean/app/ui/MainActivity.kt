@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         b.cardJunk.setOnClickListener { startActivity(Intent(this, JunkActivity::class.java)) }
         b.cardBoost.setOnClickListener { startActivity(Intent(this, BoostActivity::class.java)) }
         b.cardKill.setOnClickListener { startActivity(Intent(this, KillActivity::class.java)) }
+        b.cardPlan.setOnClickListener { startActivity(Intent(this, PlanActivity::class.java)) }
         b.cardPriv.setOnClickListener { startActivity(Intent(this, PrivilegeActivity::class.java)) }
         b.btnOneTap.setOnClickListener { oneTapClean() }
 

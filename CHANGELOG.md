@@ -1,5 +1,33 @@
 # 更新日志
 
+## v1.3.7（2027-01-03）
+
+### 新增
+- **应用安装重复副本清理（系统垃圾 → 存储垃圾 → 「应用安装重复副本」）**：
+  - 扫描 `/sdcard/Documents`、`/sdcard/Desktop` 子目录与 `/sdcard` 顶层的 `.apk`，通过提权 shell 复制到应用自己的外部暂存目录后用 `PackageManager.getPackageArchiveInfo` 读取包名 / 版本 / 签名；仅当「已安装应用同包名 + 同签名 + 已安装版本 ≥ 安装包版本」时判定为安装时留下的重复副本（真正待更新的新版本 APK 或签名不同的改包会保留）；
+  - Root / 临时 Root 额外清理 `/data/app/vmdl<数字>.tmp` 安装会话暂存目录（仅清理 30 分钟前创建、非正在安装的残留）；
+  - 不删已安装应用本体；Download 里的安装包仍由「下载目录安装包」负责（避免重复统计）；风险标记「需确认」、默认不勾选，勾选后清理前弹窗确认；
+  - 修复：`find /sdcard` 因 `/sdcard` 为符号链接不下降的问题（改用 `find /sdcard/`），顺带修复相册缩略图 `.thumbnails`、回收站、存储卡日志、全盘空目录等基于 `find /sdcard` 的扫描（实测缩略图 983 KB 此前漏扫）。
+- **针对性清理：常用软件专属清理计划**（首页工具箱新增「针对性清理」卡片 → `PlanActivity`，内核 `engine/AppCleanPlans.kt`）：
+  - 内置 **41 个常用软件**的清理计划：微信 / QQ / TIM / 企业微信 / 钉钉 / 飞书 / 微博 / 小红书 / 知乎 / 今日头条 / 抖音 / 抖音极速版 / 快手 / 快手极速版 / 腾讯视频 / 爱奇艺 / 优酷 / 芒果TV / 哔哩哔哩 / 网易云音乐 / QQ音乐 / 酷狗音乐 / 淘宝 / 支付宝 / 拼多多 / 京东 / 美团 / 饿了么 / 闲鱼 / 携程旅行 / Chrome / 夸克 / UC / QQ浏览器 / 百度 / 高德地图 / 百度地图 / 剪映 / 王者荣耀 / 和平精英 / 原神；
+  - 每个计划包含：应用 `cache` / `code_cache`、外部 `Android/data/<pkg>/cache`、`app_webview` / `app_chrome` 下的 `Cache / Code Cache / GPUCache / DawnCache / CacheStorage / ScriptCache / HTTP Cache`；**非聊天类**再按严格缓存目录名白名单（`image_cache / video_cache / http_cache / glide_cache / player_cache / okhttp_cache / sticker_cache` 等 44 个名字）扫描 `/data/user/0/<pkg>/` 下 3 层内目录；网易云音乐额外清理 `/sdcard/netease/cloudmusic/Cache`（音乐播放缓存）；
+  - **聊天 / 通讯类（微信、QQ、TIM、企业微信、钉钉、飞书）只清基础项，不递归扫描**；所有计划明确排除 `shared_prefs / databases / no_backup`，不碰聊天记录、图片/视频原文件、离线下载、账号登录信息、Cookie、数据库；
+  - 页面展示命中已安装常用软件数、每个软件的预计可清理大小 / 清理项 / 「不碰什么」，默认全选，执行前弹窗逐项列出清理范围，清理后重扫并显示结果卡（本次释放 / 涉及软件 / 剩余可清理）；空态与无权限态分别提示。
+- 版本号 `1.3.7` / `versionCode 13`。
+
+### 实测（MuMu Android 15 / API 35 + Shizuku 已授权，Debug）
+- **针对性清理（网易云音乐测试包）**：构造 cache 5 MB、code_cache 1 MB、`files/image_cache` 4 MB、`files/video_cache` 1.5 MB、`app_webview/.../Cache` 1 MB、外部 cache 2 MB、`/sdcard/netease/cloudmusic/Cache` 5 MB（合计 19.5 MB），同时放置 databases 100 KB、shared_prefs、`files/important.dat` 200 KB、Cookies、`Music/download.mp3` 2 MB → 页面显示「19.5 MB · 1 个可清理」，执行后结果卡「本次按计划清理 19.5 MB」；核对：7 个缓存目录全部清空，databases / shared_prefs / important.dat / Cookies / 离线音乐文件全部保留（`docs/shots/124_plan_list.png`、`125_plan_done.png`）。
+- **聊天类边界（微信测试包）**：构造 cache 1 MB、code_cache 1 MB、app_webview Cache 1 MB、外部 cache 1 MB 与 `files/image_cache` 2 MB、`files/imagecache` 2 MB、`databases/EnMicroMsg.db`、Cookies → 页面仅计 4.0 MB（图片缓存未计入），执行后 4 个缓存目录清空，`files/image_cache`、`files/imagecache`、数据库、Cookies 原样保留。
+- **应用安装重复副本**：布置 `/sdcard/dup_debug.apk`（29,766,181 B，已安装 debug 包同签名）、`/sdcard/Documents/dup/debug_copy2.apk`（同文件副本）、`/sdcard/Documents/dup/cloudmusic_test.apk`（已安装测试包同签名 12,634 B）、`/sdcard/Documents/dup/fake_debug.apk`（同包名不同签名 29.9 MB）、`/sdcard/Documents/fake_cloudmusic.apk`（同包名不同签名）、`not_an_apk.apk`（非 APK）→ 页面精确显示「56.8 MB · 3 个文件」（仅 3 个真副本），勾选清理并确认后 3 个副本删除，同包名不同签名的假副本保留，已安装应用及其数据完好（`docs/shots/126_dup_junk.png`）。
+- **安装会话暂存**：创建 `/data/app/vmdl999001.tmp`（3 MB，mtime 置为 2026-01-01）与 `/data/app/vmdl999002.tmp`（新建）→ 在 adb root 下执行同款筛选脚本，只输出旧的 `vmdl999001.tmp`，新建的未命中（Shizuku 模式下 App 不扫描 `/data/app`，这一项仅 Root / 临时 Root 生效）。
+- 首页「针对性清理」入口与「杀后台」入口布局正常（`docs/shots/127_home_v137.png`）。
+
+### 未验证 / 待真机确认
+- 针对性清理在真实微信 / QQ / 抖音等商业应用上的目录布局与清理效果（本次用同包名测试包验证了计划逻辑与安全边界；真实应用可能还有未列入白名单的缓存目录，计划只清白名单项，不会误删）。
+- `/data/app/vmdl*.tmp` 清理的 UI 端到端（仅在 adb root 下验证了筛选脚本；App 内需 Root / 临时 Root 模式）。
+- 重复副本清理在 Android 8~10 分区存储差异、vivo/小米等 ROM 上的 `/sdcard/Documents` 可写性与 Shizuku 复制权限需真机复测。
+
+
 ## v1.3.6（2027-01-02）
 
 ### 新增

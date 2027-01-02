@@ -1,10 +1,10 @@
-# 深度清理（DeepClean）v1.3.6
+# 深度清理（DeepClean）v1.3.7
 
 一个**本地运行**的 Android 深度清理工具，三种形态：
 
 | 形态 | 说明 |
 |---|---|
-| **App**（`dist/深度清理-v1.3.6.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（内置 21 个提权载荷（含 Redmi Turbo 4 / POCO X7 Pro `rodin` 的 CVE-2026-43499 专用载荷）+ 可导入自备载荷 + 导入 boot 镜像解析选配载荷；支持 6.6.118 与小米/红米 6.6/6.1/5.10/4.19 内核，内置 21 个机型内核参考 + 官方内核源码/固件入口；独立「杀后台」页 + 提权 shell 应用清单 + 自绘清理动画） |
+| **App**（`dist/深度清理-v1.3.7.apk`） | 通过 **Root** 或 **Shizuku 授权的 shell 权限（uid 2000）** 清理自带清理器清不到的系统目录垃圾与应用缓存，支持**深度模式（狠）**选项、**GitHub 自动更新**，以及**内置 Root 管理器 / 全自动临时 Root**（内置 21 个提权载荷（含 Redmi Turbo 4 / POCO X7 Pro `rodin` 的 CVE-2026-43499 专用载荷）+ 可导入自备载荷 + 导入 boot 镜像解析选配载荷；支持 6.6.118 与小米/红米 6.6/6.1/5.10/4.19 内核，内置 21 个机型内核参考 + 官方内核源码/固件入口；独立「杀后台」页 + 提权 shell 应用清单 + 自绘清理动画；重复副本清理 + 41 个常用软件针对性清理计划） |
 | **Root 管理器模块**（`dist/深度清理-Root模块-v1.1.0.zip`） | Magisk / KernelSU / APatch 通用刷入包：`deepclean` 命令、开机/每日定时清理、`action.sh` 执行按钮、KernelSU/APatch WebUI |
 | **源码**（`android/`、`module/`、`tools/`） | Kotlin Android 工程 + 纯 shell 模块 + 测试/打包/发布脚本 |
 
@@ -12,9 +12,9 @@
 > 所有清理目录均为硬编码白名单，每一项都只删除目录「内容」，不删除系统目录本身。
 
 - 源码仓库（GitHub）：`https://github.com/yuanjundi/deepclean`（已上线，Public）
-- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.6`）
-- 应用包名 `com.deepclean.app`，v1.3.6（versionCode 12），minSdk 26 / targetSdk 34，v2+v3 签名
-- APK SHA-256：`5583718fe4971b0876cedbbfb4477c39bbea662a039b1a5222ce882a8d9f86ff`
+- Releases：`https://github.com/yuanjundi/deepclean/releases`（最新 `v1.3.7`）
+- 应用包名 `com.deepclean.app`，v1.3.7（versionCode 13），minSdk 26 / targetSdk 34，v2+v3 签名
+- APK SHA-256：`dd272756ef90500087509a635e6a28031c1931550cc716fc9a31273f76cc74e1`
 - 模块 ZIP SHA-256：`6077db0b119f63cfdda1ffbbe4de19002858ca20833b0739483a340b6baf3beb`
 
 ---
@@ -100,6 +100,32 @@
 - 外圈 48 格刻度缓慢旋转；
 - 中央品牌渐变球 + 旋转四角星（清理闪光）+ 6 颗环绕轨道粒子；
 - 3 秒无缝循环（所有运动在周期内走整数圈/整数脉冲），仅在可见且附着窗口时运行，离开页面 / 销毁立即停止；遮罩本身 160ms 淡入。
+
+### 1.4.2 应用安装重复副本（v1.3.7）
+
+「系统垃圾」→ 存储垃圾新增「应用安装重复副本」（风险：需确认，默认不勾选；勾选后清理前弹窗确认）：
+
+| 类型 | 位置 | 判定 / 安全边界 | 权限 |
+|---|---|---|---|
+| 存储中的安装包副本 | `/sdcard/Documents/**`、`/sdcard/Desktop/**`、`/sdcard` 顶层 `.apk` | 提权 shell 复制到应用外部暂存目录 → `getPackageArchiveInfo` 解析；仅「同包名 + 同签名 + 已安装版本 ≥ 安装包版本」才删除；待更新新版本 APK、签名不同的改包、非 APK 一律保留 | Root / Shizuku |
+| 安装会话暂存 | `/data/app/vmdl<数字>.tmp` | 仅清理 30 分钟前创建的残留目录（安装中断 / 重启遗留），新建的会话保留 | 仅 Root / 临时 Root |
+| 不处理 | 已安装应用本体、Download 中的安装包（由「下载目录安装包」负责，避免重复统计） | — | — |
+
+### 1.4.3 针对性清理：常用软件专属清理计划（v1.3.7）
+
+首页工具箱「针对性清理」→ `PlanActivity`（`engine/AppCleanPlans.kt`）内置 **41 个常用软件**计划：微信 / QQ / TIM / 企业微信 / 钉钉 / 飞书 / 微博 / 小红书 / 知乎 / 今日头条 / 抖音 / 抖音极速版 / 快手 / 快手极速版 / 腾讯视频 / 爱奇艺 / 优酷 / 芒果TV / 哔哩哔哩 / 网易云音乐 / QQ音乐 / 酷狗音乐 / 淘宝 / 支付宝 / 拼多多 / 京东 / 美团 / 饿了么 / 闲鱼 / 携程旅行 / Chrome / 夸克 / UC / QQ浏览器 / 百度 / 高德地图 / 百度地图 / 剪映 / 王者荣耀 / 和平精英 / 原神。
+
+每个计划清理的目标（只删目录「内容」，保留目录本身）：
+
+| 层级 | 清理内容 | 说明 |
+|---|---|---|
+| 基础缓存 | `/data/user/0/<pkg>/cache`、`/data/user/0/<pkg>/code_cache`、`/data/user_de/0/<pkg>/cache`、`/data/user_de/0/<pkg>/code_cache`、`/sdcard/Android/data/<pkg>/cache` | 所有计划通用 |
+| 网页缓存 | `app_webview` / `app_chrome` 下 `Cache / Code Cache / GPUCache / DawnCache / DawnGraphiteCache / DawnWebGPUCache / CacheStorage / ScriptCache / HTTP Cache` | 不碰 Cookies / Local Storage / IndexedDB / Login Data |
+| 严格缓存名扫描 | `/data/user/0/<pkg>/` 下 3 层内目录名属于 44 个白名单（`cache / code_cache / image_cache / video_cache / audio_cache / media_cache / music_cache / http_cache / web_cache / net_cache / download_cache / file_cache / disk_cache / glide_cache / okhttp_cache / player_cache / effect_cache / sticker_cache / thumb_cache / img_cache / pic_cache / cover_cache / ad_cache / tmp_cache` 及无下划线写法） | **仅非聊天类**；排除 `app_webview/*`、`app_chrome/*`、`shared_prefs/*`、`databases/*`、`no_backup/*` |
+| 白名单外部缓存 | 网易云音乐 `/sdcard/netease/cloudmusic/Cache`（音乐播放缓存） | 离线下载 `Music/` 不动 |
+| 聊天 / 通讯类 | 微信、QQ、TIM、企业微信、钉钉、飞书 **只清基础缓存 + 网页缓存** | 不递归扫描，聊天记录、图片/视频原文件、数据库、`shared_prefs` 一律不碰 |
+
+页面：顶部概览卡（可清理总量 / 命中已安装常用软件数）、每个软件一行（图标、名称、分类、预计可清理大小、清理项、不碰说明、勾选框，默认全选）、执行前确认弹窗逐项列出清理范围、执行后重扫并显示结果卡；无权限时提示去设置权限；未检测到或已干净时给出空态。
 
 ### 1.5 GitHub 自动更新
 
@@ -381,6 +407,17 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 | `tools/test_xiaomi_kernel.py` | ✅ 13/13（新增 rodin 6.6.77 机型命中 rodin 断言） |
 | 未验证 | ⚠ 模拟器无 su / Shizuku 服务且为 x86_64：rodin `preload.so` 真机提权、杀后台实际 `force-stop`、Root 应用清单扫描端到端待 Redmi Turbo 4 真机确认 |
 
+### 7.5.5 v1.3.7 重复副本 + 针对性清理实测（MuMu Android 15 + Shizuku 已授权，Debug）
+| 项目 | 结果 |
+|---|---|
+| 针对性清理（网易云音乐测试包） | ✅ 19.5 MB（cache 5 + code_cache 1 + image_cache 4 + video_cache 1.5 + webview Cache 1 + 外部 cache 2 + 网易云 Cache 5）；清理后 7 个缓存目录清空，databases / shared_prefs / important.dat / Cookies / `Music/download.mp3` 完整保留（`docs/shots/124_plan_list.png`、`125_plan_done.png`） |
+| 聊天类边界（微信测试包） | ✅ 仅计 4.0 MB（base 3 MB + 外部 cache 1 MB）；`files/image_cache` 2 MB、`files/imagecache` 2 MB、`EnMicroMsg.db`、Cookies 未计入也未删除 |
+| 应用安装重复副本 | ✅ 显示「56.8 MB · 3 个文件」（2 份已安装 debug 包副本 + 1 份已安装测试包副本）；同包名不同签名的 `fake_debug.apk`（29.9 MB）/`fake_cloudmusic.apk` 与 `not_an_apk.apk` 均被排除；确认清理后仅 3 个真副本被删除（`docs/shots/126_dup_junk.png`） |
+| 安装会话暂存筛选 | ✅ adb root 下验证筛选脚本：仅旧 `vmdl999001.tmp`（3 MB，mtime 2026-01-01）命中，新建 `vmdl999002.tmp` 不命中（App 内仅 Root / 临时 Root 路径生效） |
+| `find /sdcard/` 符号链接修复 | ✅ 修复后「相册缩略图缓存」由漏扫 0 B 变为正确统计 983 KB（3 个目录） |
+| 首页入口与布局 | ✅ 工具箱新增「针对性清理」「杀后台」两个独立入口（`docs/shots/127_home_v137.png`） |
+| 未验证 | ⚠ 真实微信 / QQ / 抖音等商业应用的目录布局与清理效果；`vmdl` 清理 UI 端到端；Android 8~10 与 vivo / 小米 ROM 上 `/sdcard/Documents` 的 Shizuku 复制权限 |
+
 ### 7.6 仍待真机 / 真实环境验证
 - 真机 Root 全流程（`su -c`、真实 `/data/*` 清理、`drop_caches`）：模拟器无 `su`，仅沙盒脚本级验证。
 - 6.6.118 真机（如 OPPO Reno17 Pro，内核 `6.6.118-android15-8-gec30016c2cfd-abogki573470180-4k`）上 `libk66118.so` 的实际提权成功率与 LKO 加载需在真机验证；非该精确 release 的 6.6.118 机型需要对应的动态 profile / 载荷。
@@ -398,7 +435,8 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 
 - 仓库：`https://github.com/yuanjundi/deepclean`（Public，默认分支 `main`，已推送最新提交）
 - Releases：
-  - `v1.3.6`（latest）：`DeepClean-v1.3.6.apk`（26.6 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.7`（latest）：`DeepClean-v1.3.7.apk`（26.7 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
+  - `v1.3.6`：`DeepClean-v1.3.6.apk`（26.6 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.5`：`DeepClean-v1.3.5.apk`（22.1 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.4`：`DeepClean-v1.3.4.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
   - `v1.3.3`：`DeepClean-v1.3.3.apk`（4.5 MB）、`DeepClean-RootModule-v1.1.0.zip`（17 KB）
@@ -419,4 +457,4 @@ python tools/publish_github.py --tag v1.2.0       # 建仓库(需 token) → git
 - `StorageStatsManager.cacheBytes` 含目录块开销，个别应用清完仍可能 >128 KB（如正在运行的 App 的 code_cache 立即重建），此时会如实显示。
 - GitHub Release 附件在部分网络环境可能下载缓慢/失败（`objects.githubusercontent.com`），失败时可点「打开 Release 页面」手动下载。
 - 模块未在真实 Root 管理器里刷入验证；「回收站」「已卸载残留」删除后不可恢复，需手动勾选确认。
-- 临时 Root 载荷已内置 21 个（来自参考实现 + rodin CVE-2026-43499），也支持导入自备载荷与 boot 镜像解析；真机成功率取决于内核补丁与是否安装 KernelSU / SukiSU Nova（vivo V2520A 6.6.127 已验证成功）。ADB 根通道仅在 adbd 以 root 运行时可用（userdebug/eng 或开启 adb root 的设备 / 模拟器）。
+- 临时 Root 载荷已内置 21 个（来自参考实现 + rodin CVE-2026-43499），也支持导入自备载荷与 boot 镜像解析；针对性清理只清内置白名单缓存目录，实际商业应用的私有缓存目录可能未全部覆盖；真机成功率取决于内核补丁与是否安装 KernelSU / SukiSU Nova（vivo V2520A 6.6.127 已验证成功）。ADB 根通道仅在 adbd 以 root 运行时可用（userdebug/eng 或开启 adb root 的设备 / 模拟器）。
