@@ -60,6 +60,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".ui.KillActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".ui.PrivilegeActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

@@ -62,7 +62,7 @@ data class Fingerprint(
  *      若已拉起 KernelSU 管理器则提示前往授权；失败自动换下一个候选，直到成功或全部失败
  *   ⑦ 兜底：老的 `/data/adb/deepclean/exploits/<CVE>/payload` 约定目录仍会按公开漏洞参考表依次尝试
  *
- * ⚠️ 载荷来源：App 已内置 20 个提权载荷（来自公开参考实现 / 奶蛙提权 APK 资产：6.1.145×15、
+ * ⚠️ 载荷来源：App 已内置 21 个提权载荷（来自公开参考实现 / 奶蛙提权 APK 资产：6.1.145×15、
  *    6.6.127、6.12、6.18、98260×2）与 cve99490 / cve99491 / ic_timer 公共组件，启动时展开到私有目录；
  *    同时支持「导入提权载荷」自备 APK/zip 与「导入 boot 镜像解析」自动选配（BootImageParser / BootProfileStore）。
  *    是否可用取决于具体内核补丁与厂商配置。
@@ -329,6 +329,7 @@ object RootTools {
     val XIAOMI_KERNELS: List<XiaomiKernelRef> = listOf(
         // —— 用户已确认 / 近期机型 ——
         XiaomiKernelRef("garnet", "红米 Note 13 Pro 4G", "5.10.236-android12-9", "ADB + preload.so 临时 Root（su: DOSTVER1.5，重启失效）", "Android 13", "garnet-t-oss"),
+        XiaomiKernelRef("rodin", "红米 Turbo 4 / POCO X7 Pro", "6.6.x (天玑 8400-Ultra · android15-6.6)", "内置 CVE-2026-43499 专用载荷（6.6 链，rodin 预编译 preload.so）", "Android 15/16/17", "bsp-rodin-v-oss"),
         XiaomiKernelRef("houji", "小米 15 / 15 Pro", "6.6.x (骁龙 8 Elite)", "KSU + LSP / 6.6 链载荷", "Android 15", ""),
         XiaomiKernelRef("eagle", "小米 14 / 14 Pro", "6.6.x (骁龙 8 Gen 3)", "6.6 链载荷", "Android 14/15", ""),
         XiaomiKernelRef("fuxi", "小米 13 / 13 Pro", "6.1.x / 5.15.x", "6.1 / 5.15 链载荷", "Android 13", "fuxi-t-oss"),

@@ -312,7 +312,10 @@ class JunkActivity : AppCompatActivity() {
     private fun showBusy(title: String, sub: String) {
         b.tvBusy.text = title
         b.tvBusySub.text = sub
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 0f
         b.overlayBusy.visibility = View.VISIBLE
+        b.overlayBusy.animate().alpha(1f).setDuration(160).start()
     }
 
     private fun setBusyText(title: String, sub: String) {
@@ -325,6 +328,8 @@ class JunkActivity : AppCompatActivity() {
     }
 
     private fun hideBusy() {
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 1f
         b.overlayBusy.visibility = View.GONE
     }
 }

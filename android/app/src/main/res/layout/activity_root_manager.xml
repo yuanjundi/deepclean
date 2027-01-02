@@ -437,7 +437,7 @@
                             android:background="@drawable/bg_note"
                             android:lineSpacingExtra="2dp"
                             android:padding="10dp"
-                            android:text="载荷匹配规则：按内核 release 分链——精确链 6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 优先；小米/红米常见内核落到通用链 6.6（小米 14/15 骁龙 8 Gen3/Elite）、6.1（小米 13 系）、5.10（红米 Note 13 Pro 4G garnet 的 5.10.236）、5.15、4.19（小米 10 Ultra cas 等）。6.1.145 / 6.1.172 链再按「机型 + 系统版本」子串匹配（已支持 hyperos / miui 字样），其余按完整内核版本匹配；98260 链按内核动态选择 engines 引擎。App 已内置 20 个提权载荷（6.1.145×15 / 6.6.127 / 6.12 / 6.18 / 98260×2）；也支持「导入提权载荷」自备 APK/zip 与「导入 boot 镜像解析」自动选配内置载荷（可点「回退通用载荷」取消）。「自动获取临时 Root」会用 Shizuku shell 把命中的载荷推送到 /data/local/tmp/deepclean-payloads 并逐个执行、校验 su，失败自动换下一个。小米设备能否成功取决于具体内核补丁与是否已装 KernelSU / SukiSU（杂鱼面具）。"
+                            android:text="载荷匹配规则：按内核 release 分链——精确链 6.1.145 / 6.1.172 / 6.6.118 / 6.6.127 / 6.12 / 6.18 优先；小米/红米常见内核落到通用链 6.6（小米 14/15 骁龙 8 Gen3/Elite）、6.1（小米 13 系）、5.10（红米 Note 13 Pro 4G garnet 的 5.10.236）、5.15、4.19（小米 10 Ultra cas 等）。6.1.145 / 6.1.172 链再按「机型 + 系统版本」子串匹配（已支持 hyperos / miui 字样），其余按完整内核版本匹配；98260 链按内核动态选择 engines 引擎。App 已内置 21 个提权载荷（6.1.145×15 / 6.6.127 / 6.12 / 6.18 / 98260×2 / 6.6·Redmi Turbo 4 CVE-2026-43499）；也支持「导入提权载荷」自备 APK/zip 与「导入 boot 镜像解析」自动选配内置载荷（可点「回退通用载荷」取消）。「自动获取临时 Root」会用 Shizuku shell 把命中的载荷推送到 /data/local/tmp/deepclean-payloads 并逐个执行、校验 su，失败自动换下一个。小米设备能否成功取决于具体内核补丁与是否已装 KernelSU / SukiSU（杂鱼面具）。"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -470,7 +470,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:lineSpacingExtra="2dp"
-                            android:text="内置 20 个机型的代号 / 内核主分支 / Android 版本，来自 MiCode 官方内核源码仓库。仅用于识别与导航，不含利用代码。"
+                            android:text="内置 21 个机型的代号 / 内核主分支 / Android 版本，来自 MiCode 官方内核源码仓库。仅用于识别与导航，不含利用代码。"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
 

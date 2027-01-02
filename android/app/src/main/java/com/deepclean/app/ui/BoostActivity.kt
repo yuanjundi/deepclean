@@ -9,7 +9,6 @@ import androidx.appcompat.app.AppCompatActivity
 import com.deepclean.app.R
 import com.deepclean.app.core.PrivMode
 import com.deepclean.app.core.PrivilegeManager
-import com.deepclean.app.core.Settings
 import com.deepclean.app.databinding.ActivityBoostBinding
 import com.deepclean.app.engine.BoostEngine
 import com.deepclean.app.util.formatBytes
@@ -34,15 +33,13 @@ class BoostActivity : AppCompatActivity() {
         b.scroll.applyBottomInset(12)
 
         b.header.tvHeaderTitle.text = "一键加速"
-        b.header.tvHeaderSub.text = "清理后台 · 释放内存 · 存储优化"
+        b.header.tvHeaderSub.text = "日志缓冲 · 页缓存 · 存储优化"
         b.header.btnBack.setOnClickListener { finish() }
 
         b.btnBoostAll.setOnClickListener { boostAll() }
-        b.btnKill.setOnClickListener { killBackground() }
         b.btnLog.setOnClickListener { clearLogcat() }
         b.btnDrop.setOnClickListener { dropCaches() }
         b.btnTrim.setOnClickListener { fstrim() }
-        b.btnForceStop.setOnClickListener { forceStop() }
 
         refreshMem()
         pm.refreshAsync { runOnUiThread { } }
@@ -115,15 +112,6 @@ class BoostActivity : AppCompatActivity() {
         }
     }
 
-    private fun killBackground() {
-        if (!requireElevated("清理后台进程")) return
-        runAction("正在清理后台进程…", b.tvKillResult) {
-            val (ok, deltaKb) = boost.killBackground(pm)
-            if (ok) "已结束可回收的后台进程，可用内存 +${formatBytes(deltaKb * 1024L)}"
-            else "执行失败：权限不足"
-        }
-    }
-
     private fun clearLogcat() {
         if (!requireElevated("清理日志缓冲区")) return
         runAction("正在清空日志缓冲区…", b.tvLogResult) {
@@ -152,37 +140,13 @@ class BoostActivity : AppCompatActivity() {
         }
     }
 
-    private fun forceStop() {
-        if (!requireElevated("强力清理后台")) return
-        if (!Settings.isDeep(this)) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("需要开启深度模式")
-                .setMessage("强力清理后台属于「深度模式」功能。请先回到首页打开「深度模式」开关，再回来执行。")
-                .setPositiveButton("知道了", null)
-                .show()
-            return
-        }
-        runAction("正在强力停用后台应用…", b.tvForceResult) {
-            val (n, deltaKb) = boost.forceStopThirdParty(this@BoostActivity, pm)
-            "已强力停用 $n 个第三方应用，可用内存 +${formatBytes(deltaKb * 1024L)}"
-        }
-    }
-
     private fun boostAll() {
         if (working) return
         if (!requireElevated("一键加速")) return
         working = true
-        val deep = Settings.isDeep(this)
-        showBusy("正在一键加速…", if (deep) "日志缓冲 · 后台进程 · 强力停用 · 页缓存 · FSTRIM" else "日志缓冲 · 后台进程 · 页缓存 · FSTRIM")
+        showBusy("正在一键加速…", "日志缓冲 · 页缓存 · FSTRIM（清后台请用独立的「杀后台」）")
         pm.io.execute {
             val logOk = try { boost.clearLogcat(pm) } catch (_: Throwable) { false }
-            setBusyText("正在清理后台进程…", "")
-            val (killOk, deltaKb) = try { boost.killBackground(pm) } catch (_: Throwable) { false to 0L }
-            var forceCount = 0
-            if (deep) {
-                setBusyText("正在强力停用后台应用…", "保留微信/QQ/桌面/输入法")
-                forceCount = try { boost.forceStopThirdParty(this@BoostActivity, pm).first } catch (_: Throwable) { 0 }
-            }
             var dropOk = false
             var dropDelta = 0L
             if (pm.isRoot) {
@@ -201,8 +165,6 @@ class BoostActivity : AppCompatActivity() {
                 refreshMem()
                 b.tvLogResult.visibility = View.VISIBLE
                 b.tvLogResult.text = if (logOk) "日志缓冲区已清空" else "跳过（权限不足）"
-                b.tvKillResult.visibility = View.VISIBLE
-                b.tvKillResult.text = if (killOk) "后台进程已清理，可用内存 +${formatBytes(deltaKb * 1024L)}" else "跳过（权限不足）"
                 b.tvDropResult.visibility = View.VISIBLE
                 b.tvDropResult.text = when {
                     !pm.isRoot -> "需要 Root，已跳过"
@@ -211,8 +173,6 @@ class BoostActivity : AppCompatActivity() {
                 }
                 b.tvTrimResult.visibility = View.VISIBLE
                 b.tvTrimResult.text = if (trim == "完成") "TRIM 完成" else "未成功：$trim"
-                b.tvForceResult.visibility = View.VISIBLE
-                b.tvForceResult.text = if (deep) "已强力停用 $forceCount 个第三方应用（保留微信/QQ/桌面/输入法）" else "深度模式未开启，已跳过"
                 Toast.makeText(this, "加速完成，当前可用内存 ${formatBytes(boost.readMem().availKb * 1024L)}", Toast.LENGTH_LONG).show()
             }
         }
@@ -221,7 +181,10 @@ class BoostActivity : AppCompatActivity() {
     private fun showBusy(title: String, sub: String) {
         b.tvBusy.text = title
         b.tvBusySub.text = sub
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 0f
         b.overlayBusy.visibility = View.VISIBLE
+        b.overlayBusy.animate().alpha(1f).setDuration(160).start()
     }
 
     private fun setBusyText(title: String, sub: String) {
@@ -234,6 +197,8 @@ class BoostActivity : AppCompatActivity() {
     }
 
     private fun hideBusy() {
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 1f
         b.overlayBusy.visibility = View.GONE
     }
 }

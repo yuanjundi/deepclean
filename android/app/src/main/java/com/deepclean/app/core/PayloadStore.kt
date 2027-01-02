@@ -34,7 +34,7 @@ data class PayloadDesc(
 /**
  * 提权载荷仓库。
  *
- * App 已内置 20 个提权载荷（assets/payloads 下的 6.1.145×15、6.6.127、6.12、6.18、98260×2）
+ * App 已内置 21 个提权载荷（assets/payloads 下的 6.1.145×15、6.6.127、6.12、6.18、98260×2，另加 6.6 链 rodin 专用 CVE-2026-43499）
  * 与公共组件（assets/cve99490、cve99491、ic_timer），启动时由 installBuiltin 展开到私有目录
  * filesDir/payloads（保留 <链>/<载荷>/ 层级，只补缺不覆盖用户导入的载荷）。
  * 用户也可通过「导入提权载荷」选择一个 APK 或 zip（奶蛙提权 APK / 自备载荷包）导入；

@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         b.cardCache.setOnClickListener { startActivity(Intent(this, CacheActivity::class.java)) }
         b.cardJunk.setOnClickListener { startActivity(Intent(this, JunkActivity::class.java)) }
         b.cardBoost.setOnClickListener { startActivity(Intent(this, BoostActivity::class.java)) }
+        b.cardKill.setOnClickListener { startActivity(Intent(this, KillActivity::class.java)) }
         b.cardPriv.setOnClickListener { startActivity(Intent(this, PrivilegeActivity::class.java)) }
         b.btnOneTap.setOnClickListener { oneTapClean() }
 
@@ -213,8 +214,8 @@ class MainActivity : AppCompatActivity() {
         val deep = Settings.isDeep(this)
         b.swDeep.isChecked = deep
         b.tvDeepDesc.text = if (deep)
-            "已开启：额外清理 code_cache、WebView 缓存、包解析缓存、全盘空目录/日志/残留，并强力停用后台应用（仍不碰登录信息与聊天数据）"
-        else "默认关闭。开启后额外清理 code_cache、WebView 缓存、包解析缓存、全盘空目录/日志/残留，并强力停用后台应用"
+            "已开启：额外清理 code_cache、WebView 缓存、包解析缓存、全盘空目录/日志/残留与页缓存。不杀后台，不碰登录信息与聊天数据"
+        else "默认关闭。开启后额外清理 code_cache、WebView 缓存、包解析缓存、全盘空目录/日志/残留（不杀后台）"
     }
 
     override fun onResume() {
@@ -302,7 +303,10 @@ class MainActivity : AppCompatActivity() {
     private fun showBusy(title: String, sub: String = "") {
         b.tvBusy.text = title
         b.tvBusySub.text = sub
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 0f
         b.overlayBusy.visibility = View.VISIBLE
+        b.overlayBusy.animate().alpha(1f).setDuration(160).start()
     }
 
     private fun setBusyText(title: String, sub: String = "") {
@@ -315,6 +319,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hideBusy() {
+        b.overlayBusy.animate().cancel()
+        b.overlayBusy.alpha = 1f
         b.overlayBusy.visibility = View.GONE
     }
 
@@ -380,15 +386,11 @@ class MainActivity : AppCompatActivity() {
                 setBusyText("正在清理日志缓冲…", "")
                 val logOk = try { boost.clearLogcat(pm) } catch (_: Throwable) { false }
 
-                var forcedCount = 0
+                // 深度模式只做更彻底的「清理」，不再杀后台；杀后台是独立的「杀后台」功能
                 var dropOk = false
-                if (deep) {
-                    setBusyText("正在强力停用后台应用…", "保留微信/QQ/桌面/输入法")
-                    forcedCount = try { boost.forceStopThirdParty(this@MainActivity, pm).first } catch (_: Throwable) { 0 }
-                    if (rootMode) {
-                        setBusyText("正在释放页缓存…", "")
-                        dropOk = try { boost.dropCaches(pm) } catch (_: Throwable) { false }
-                    }
+                if (deep && rootMode) {
+                    setBusyText("正在释放页缓存…", "")
+                    dropOk = try { boost.dropCaches(pm) } catch (_: Throwable) { false }
                 }
 
                 setBusyText("正在统计释放空间…", "")
@@ -411,9 +413,8 @@ class MainActivity : AppCompatActivity() {
                     else if (deep) sb.append("（含 code_cache / WebView 缓存）")
                     sb.append("\n系统垃圾  ${formatBytes(junkSummary.freedBytes)}（${junkSummary.cleanedTitles.size} 项）")
                     sb.append("\n日志缓冲  ${if (logOk) "已清空" else "跳过"}")
-                    if (deep) {
-                        sb.append("\n强力停用  ${forcedCount} 个第三方后台应用（保留微信/QQ/桌面/输入法）")
-                        if (dropOk) sb.append(" · 页缓存已释放")
+                    if (deep && rootMode) {
+                        sb.append(if (dropOk) "\n页缓存  已释放" else "\n页缓存  跳过")
                     }
                     sb.append("\n当前可用  ${formatBytes(st.freeBytes)}")
                     if (cacheUnchanged) sb.append("\n提示：系统接口未减少可清理缓存（可能被当前 ROM 限制，或缓存正被应用立即重建）")

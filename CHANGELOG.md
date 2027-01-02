@@ -1,5 +1,30 @@
 # 更新日志
 
+## v1.3.6（2027-01-02）
+
+### 新增
+- **清理过程动画升级**：新增自绘控件 `CleanAnimView`（`ui/widget/CleanAnimView.kt`），替换一键深度清理 / 应用缓存 / 系统垃圾 / 一键加速 / 杀后台 5 个页面的清理中遮罩：呼吸柔光 + 扩散清扫波纹 + 双反向渐变彗星光环（带高光头部）+ 48 格旋转刻度圈 + 中央渐变核心与旋转四角星 + 6 颗环绕轨道粒子；3 秒无缝循环，仅可见且附着窗口时运行（离开页面即停，不耗电）。遮罩同时加入 160ms 淡入。
+- **「杀后台」独立功能（与深度模式解耦）**：
+  - 深度模式（狠）不再杀后台：`MainActivity` 一键深度清理移除 `force-stop` 步骤（只保留更彻底的清理 + Root 下释放页缓存），首页深度模式说明更新为「不杀后台」；`BoostActivity` 一键加速不再清理后台进程，仅保留日志缓冲 / 页缓存 / FSTRIM。
+  - 新增独立页面 `KillActivity`（首页工具箱新增「杀后台」卡片进入）：顶部内存卡片 + 「一键杀后台」按钮；列出当前真正在后台运行的第三方应用（名称、占用内存、进程数、勾选框），默认全选；「结束选中 N 个应用」逐项 `am force-stop`（只结束进程，不清数据）；保留微信 / QQ / TIM / 企业微信 / 钉钉 / 飞书、默认桌面、默认输入法与自身；另有「温和清理可回收进程（am kill-all）」与结果卡（结束数量 / 可用内存增量）。
+- **应用列表改用提权 shell 查询**：新增 `engine/AppList.kt`，Root / 临时 Root / Shizuku 模式下应用清单一律走 `pm list packages -U --user 0` + `pm list packages -s --user 0`（经 RootShell / Shizuku shell 执行），不再依赖系统 `PackageManager.getInstalledApplications`（避免系统列表漏应用）；`AppCacheScanner` 与「杀后台」的 `KillEngine` 都改用该清单（`KillEngine` 运行进程用 `ps -A -o PID,RSS,NAME` 读取）；只有普通模式 / shell 失败时才回退 PackageManager。
+- **Redmi Turbo 4 / POCO X7 Pro（rodin）专用提权载荷**：内置 `assets/payloads/6.6/naiwa-rodin-43499/`（`preload.so` 4,684,176 字节，SHA-256 `dc06b51d0b9e402afc9f661642645159cfc20fb2e60203c55ce375f652cf924b`，来自开源项目 woshimaniubi8/CVE-2026-43499-root-KernelSU 的 rodin 预编译产物，GPL-3.0；CVE-2026-43499 rtmutex UAF，影响 6.2 ≤ 内核 < 6.6.140）。
+  - `payload.json`：`models = rodin / 2412DRT0AC / 2412DPC0AG / 2412DPC0AI`，落入 `6.6` 链，可按机型自动命中（覆盖 HyperOS 2/3/4 的 6.6.30 / 6.6.56 / 6.6.77 / 6.6.118 等 rodin 内核，内核 ≥ 6.6.140 已在脚本内跳过）；
+  - `run.sh`：`LD_PRELOAD=preload.so /system/bin/toybox id` 触发提权并由内嵌 ksud 执行 `late-load --allow-shell --package-name <已安装管理器包名>`，校验 `uid=0` / `su -c id` 后输出 `KSU_STATE READY`，失败返回非 0 交给「失败自动换下一个候选」；
+  - 内置载荷总数 20 → 21（`6.6×1` 新增）；`XIAOMI_KERNELS` 新增 rodin 参考项（共 21 个机型），`tools/test_xiaomi_kernel.py` 加 rodin 断言。
+- 版本号 `1.3.6` / `versionCode 12`。
+
+### 实测（MuMu 模拟器 Android 15 / API 35，Debug）
+- 清理遮罩动画在「仅清本应用缓存」过程中实拍成功（`docs/shots/122_kill_gate.png` 为杀后台页、`docs/shots/123_root_mgr_v136.png` 为内置 21 个载荷、`docs/shots/busy_2_crop.png` 为动画卡片裁切）；动画卡片渲染正常、160ms 淡入正常、清理结束正常隐藏。
+- 「杀后台」页无权限态验证：内存卡片、权限提示卡（去设置权限）、温和清理卡与底部说明布局正常。
+- 提权 shell 命令格式在模拟器 adb root 下验证：`pm list packages -U --user 0`（`package:<pkg> uid:<n>`）、`pm list packages -s`、`ps -A -o PID,RSS,NAME`（含表头跳过、进程名完整）、`cmd package resolve-activity --brief …HOME` 与 `settings get secure default_input_method` 均可正确解析；按该输出模拟筛选逻辑可正确得到后台第三方应用。
+- 内置 21 个载荷在首次启动后展开到 `files/payloads/`：`6.6/naiwa-rodin-43499/{payload.json,run.sh,preload.so}`，设备内 `preload.so` 大小与 MD5 与源文件一致；Root 管理器页显示「内置 + 已导入共 21 个提权载荷（6.1.145×15、6.12×1、6.18×1、6.6×1、6.6.127×1、98260×2）」。
+- `tools/test_xiaomi_kernel.py` 13/13 通过。
+
+### 未验证 / 待真机确认
+- rodin `preload.so` 仅做 ELF（aarch64）与文件完整性校验，**未在 Redmi Turbo 4 真机实测提权**（上游项目称 rodin 实机已验证，但不同 HyperOS 版本 / 内核 build 偏移可能不同，失败时请重启后再试，勿重复触发）。
+- 模拟器为 x86_64 且无可用 su / Shizuku 服务，杀后台的实际 `force-stop` 执行、提权 shell 应用清单扫描的端到端流程待在真机验证。
+
 ## v1.3.5（2026-12-31）
 
 ### 新增

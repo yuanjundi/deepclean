@@ -1,0 +1,11 @@
+{
+  "name": "Redmi Turbo 4 / POCO X7 Pro（rodin）· CVE-2026-43499",
+  "entry": "run.sh",
+  "chain": "6.6",
+  "models": [
+    "rodin",
+    "2412DRT0AC",
+    "2412DPC0AG",
+    "2412DPC0AI"
+  ]
+}

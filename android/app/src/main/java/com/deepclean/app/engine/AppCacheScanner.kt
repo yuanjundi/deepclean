@@ -2,8 +2,6 @@ package com.deepclean.app.engine
 
 import android.app.usage.StorageStatsManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.os.storage.StorageManager
 import com.deepclean.app.core.PrivMode
 import com.deepclean.app.core.PrivilegeManager
@@ -12,6 +10,9 @@ import com.deepclean.app.model.AppCacheInfo
 
 /**
  * 扫描各应用「可清理缓存」大小。
+ *
+ * 应用清单来源：Root / 临时 Root / Shizuku 模式一律用提权 shell 的 `pm list packages`（见 [AppList]），
+ * 不使用系统 PackageManager 的应用列表，避免系统列表漏应用；只有普通模式才回退 PackageManager。
  *
  * 口径说明（修复「清理后重扫仍是旧数据」的问题）：
  *  - Root 模式：用 du 只统计我们真正会清理的 cache 目录（可选 code_cache）里「非空」内容大小，
@@ -45,16 +46,17 @@ class AppCacheScanner(private val ctx: Context) {
     ): Result {
         val mode = pm.activeMode
         val exec = pm.executor
-        val pkgMgr = ctx.packageManager
-        val installed: List<ApplicationInfo> = try {
-            pkgMgr.getInstalledApplications(0)
-        } catch (_: Throwable) {
-            emptyList()
-        }
-        if (mode == PrivMode.NONE || installed.isEmpty()) {
+        if (mode == PrivMode.NONE) {
             return Result(emptyList(), 0L, Source.UNAVAILABLE, pm.hasUsageAccess())
         }
         val own = ctx.packageName
+        // 应用清单：提权 shell 的 pm list packages（不再用系统 PackageManager.getInstalledApplications）
+        val installed: List<AppEntry> = AppList.load(ctx, pm).filter {
+            it.pkg != own && it.pkg != "android" && isSafePkg(it.pkg)
+        }
+        if (installed.isEmpty()) {
+            return Result(emptyList(), 0L, Source.UNAVAILABLE, pm.hasUsageAccess())
+        }
 
         if (!pm.hasUsageAccess() && pm.isElevated) {
             try { pm.ensureUsageAccess() } catch (_: Throwable) { }
@@ -63,16 +65,14 @@ class AppCacheScanner(private val ctx: Context) {
 
         // 1) Root / 临时 Root：直接 du 统计「真正会清理的目录」的非空内容
         if (mode == PrivMode.ROOT || mode == PrivMode.TEMP) {
-            val map = duByPackage(exec, installed.map { it.packageName }, rootDirs = true, includeCodeCache = includeCodeCache)
+            val map = duByPackage(exec, installed.map { it.pkg }, rootDirs = true, includeCodeCache = includeCodeCache)
             val list = ArrayList<AppCacheInfo>()
             for (ai in installed) {
-                if (ai.packageName == own) continue
-                val bytes = (map[ai.packageName] ?: 0L) * 1024L
+                val bytes = (map[ai.pkg] ?: 0L) * 1024L
                 if (bytes >= MIN_LIST_BYTES) {
                     list.add(
                         AppCacheInfo(
-                            ai.packageName, labelOf(pkgMgr, ai), ai.uid, bytes, 0L,
-                            (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0, "root_du"
+                            ai.pkg, ai.label, ai.uid, bytes, 0L, ai.isSystem, "root_du"
                         )
                     )
                 }
@@ -90,15 +90,14 @@ class AppCacheScanner(private val ctx: Context) {
                 for (ai in installed) {
                     i++
                     if (i % 10 == 0) onProgress?.invoke(i, installed.size)
-                    if (ai.packageName == own) continue
+                    if (ai.uid < 0) continue
                     try {
                         val st = ssm.queryStatsForUid(StorageManager.UUID_DEFAULT, ai.uid)
                         val cache = st.cacheBytes
                         if (cache >= MIN_LIST_BYTES) {
                             list.add(
                                 AppCacheInfo(
-                                    ai.packageName, labelOf(pkgMgr, ai), ai.uid, cache, st.dataBytes,
-                                    (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0, "stats"
+                                    ai.pkg, ai.label, ai.uid, cache, st.dataBytes, ai.isSystem, "stats"
                                 )
                             )
                         }
@@ -112,16 +111,14 @@ class AppCacheScanner(private val ctx: Context) {
 
         // 3) Shizuku 无使用情况权限：只能量到外部缓存
         if (mode == PrivMode.SHIZUKU) {
-            val map = duByPackage(exec, installed.map { it.packageName }, rootDirs = false, includeCodeCache = false)
+            val map = duByPackage(exec, installed.map { it.pkg }, rootDirs = false, includeCodeCache = false)
             val list = ArrayList<AppCacheInfo>()
             for (ai in installed) {
-                if (ai.packageName == own) continue
-                val bytes = (map[ai.packageName] ?: 0L) * 1024L
+                val bytes = (map[ai.pkg] ?: 0L) * 1024L
                 if (bytes >= MIN_LIST_BYTES) {
                     list.add(
                         AppCacheInfo(
-                            ai.packageName, labelOf(pkgMgr, ai), ai.uid, bytes, 0L,
-                            (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0, "ext_du"
+                            ai.pkg, ai.label, ai.uid, bytes, 0L, ai.isSystem, "ext_du"
                         )
                     )
                 }
@@ -133,11 +130,8 @@ class AppCacheScanner(private val ctx: Context) {
         return Result(emptyList(), 0L, Source.UNAVAILABLE, hasUsage)
     }
 
-    private fun labelOf(pkgMgr: PackageManager, ai: ApplicationInfo): String = try {
-        ai.loadLabel(pkgMgr).toString()
-    } catch (_: Throwable) {
-        ai.packageName
-    }
+    private fun isSafePkg(pkg: String): Boolean =
+        Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$").matches(pkg)
 
     private fun duByPackage(
         exec: ShellExecutor,

@@ -34,6 +34,7 @@ def chain_for_kernel(release):
 
 XIAOMI_KERNELS = [
     ("garnet", "红米 Note 13 Pro 4G", "5.10.236-android12-9"),
+    ("rodin", "红米 Turbo 4 / POCO X7 Pro", "6.6.x (天玑 8400-Ultra)"),
     ("houji", "小米 15 / 15 Pro", "6.6.x (骁龙 8 Elite)"),
     ("eagle", "小米 14 / 14 Pro", "6.6.x (骁龙 8 Gen 3)"),
     ("fuxi", "小米 13 / 13 Pro", "6.1.x / 5.15.x"),
@@ -91,6 +92,7 @@ cases = [
     # (kernel, model, device, product, manufacturer, expect_chain, expect_refs_contains)
     ("5.10.236-android12-9", "23078PND5G", "garnet", "garnet", "Xiaomi", "5.10", "garnet"),
     ("6.6.30-android15-1-gabc", "24129RT7C", "houji", "houji", "Xiaomi", "6.6", "houji"),
+    ("6.6.77-android15-8-gca30f3b4bef6-abogki440974771-4k", "2412DRT0AC", "rodin", "rodin", "Xiaomi", "6.6", "rodin"),
     ("6.6.90-android15-1-gdef", "23127PN0CC", "eagle", "eagle", "Xiaomi", "6.6", "eagle"),
     ("6.1.118-android14-11-ghi", "2211133C", "fuxi", "fuxi", "Xiaomi", "6.1", "fuxi"),
     ("4.19.197-android11-0-gjkl", "M2102K1C", "cas", "cas", "Xiaomi", "4.19", "cas"),
